@@ -5,3 +5,5 @@ node_modules/
 .nest-pos.pid
 nest-pos.log
 config/shop.json
+data/*.json
+.env

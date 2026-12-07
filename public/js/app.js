@@ -9,11 +9,11 @@ let shopConfig = null;
 
 function cfg() {
   return shopConfig || {
-    currency: { symbol: '$', locale: 'en-US' },
-    locale: 'en-US',
+    currency: { symbol: '$', locale: 'es-MX' },
+    locale: 'es-MX',
     defaultLowStockThreshold: 5,
     contactNumber: '',
-    labels: { defaultCategory: 'Other', itemsPurchased: 'Items purchased:' },
+    labels: { defaultCategory: 'Otros', itemsPurchased: 'Productos comprados:' },
     pickup: {},
     shareTemplates: {},
   };
@@ -108,7 +108,7 @@ function toast(msg, isError = false) {
 }
 
 async function copyToClipboard(text) {
-  const copiedMsg = cfg().shareTemplates.copiedToast || 'Copied — paste on your page';
+  const copiedMsg = cfg().shareTemplates.copiedToast || 'Copiado — pégalo en tu página';
   try {
     await navigator.clipboard.writeText(text);
     toast(copiedMsg);
@@ -177,17 +177,17 @@ document.getElementById('backup-file-input').addEventListener('change', async (e
     const text = await file.text();
     const backup = JSON.parse(text);
     if (!backup.files || typeof backup.files !== 'object') {
-      throw new Error('Invalid backup file — missing files object');
+      throw new Error('Archivo de respaldo inválido — falta el objeto files');
     }
     const names = Object.keys(backup.files).join(', ');
-    if (!confirm(`Restore backup from ${backup.exportedAt || 'unknown date'}?\n\nFiles: ${names}\n\nThis replaces current data.`)) {
+    if (!confirm(`¿Restaurar el respaldo del ${backup.exportedAt || 'fecha desconocida'}?\n\nArchivos: ${names}\n\nEsto reemplaza los datos actuales.`)) {
       return;
     }
     const result = await api('/import/backup', {
       method: 'POST',
       body: JSON.stringify({ files: backup.files }),
     });
-    toast(`Restored: ${result.restored.join(', ')}`);
+    toast(`Restaurado: ${result.restored.join(', ')}`);
     await loadDashboard();
   } catch (err) {
     toast(err.message, true);
@@ -198,24 +198,24 @@ async function loadDashboard() {
   const stats = await api('/stats');
   const grid = document.getElementById('stats-grid');
   grid.innerHTML = `
-    <div class="stat-card"><div class="label">Items</div><div class="value">${stats.itemCount}</div></div>
-    <div class="stat-card"><div class="label">Units in stock</div><div class="value">${stats.totalUnits}</div></div>
-    <div class="stat-card"><div class="label">Stock value (cost)</div><div class="value">${fmt(stats.inventoryValue)}</div></div>
-    <div class="stat-card"><div class="label">Stock value (SRP)</div><div class="value">${fmt(stats.retailValue)}</div></div>
-    <div class="stat-card"><div class="label">Total sales</div><div class="value">${stats.totalSales}</div></div>
-    <div class="stat-card"><div class="label">Revenue</div><div class="value">${fmt(stats.totalRevenue)}</div></div>
-    <div class="stat-card"><div class="label">Profit</div><div class="value">${fmt(stats.totalProfit)}</div></div>
+    <div class="stat-card"><div class="label">Productos</div><div class="value">${stats.itemCount}</div></div>
+    <div class="stat-card"><div class="label">Unidades en existencia</div><div class="value">${stats.totalUnits}</div></div>
+    <div class="stat-card"><div class="label">Valor del inventario (costo)</div><div class="value">${fmt(stats.inventoryValue)}</div></div>
+    <div class="stat-card"><div class="label">Valor del inventario (venta)</div><div class="value">${fmt(stats.retailValue)}</div></div>
+    <div class="stat-card"><div class="label">Ventas totales</div><div class="value">${stats.totalSales}</div></div>
+    <div class="stat-card"><div class="label">Ingresos</div><div class="value">${fmt(stats.totalRevenue)}</div></div>
+    <div class="stat-card"><div class="label">Ganancia</div><div class="value">${fmt(stats.totalProfit)}</div></div>
   `;
 
   const lowList = document.getElementById('low-stock-list');
   const low = [...stats.lowStock, ...stats.outOfStock];
   if (low.length === 0) {
-    lowList.innerHTML = '<p class="hint">All items adequately stocked.</p>';
+    lowList.innerHTML = '<p class="hint">Todos los productos tienen existencia suficiente.</p>';
   } else {
     lowList.innerHTML = low
       .map(
         (i) =>
-          `<div class="item-row"><span>${escapeHtml(i.name)}${i.sku ? ` <span class="meta">(${escapeHtml(i.sku)})</span>` : ''}</span><span class="${i.quantity <= 0 ? 'qty-zero' : 'qty-low'}">${i.quantity} left</span></div>`
+          `<div class="item-row"><span>${escapeHtml(i.name)}${i.sku ? ` <span class="meta">(${escapeHtml(i.sku)})</span>` : ''}</span><span class="${i.quantity <= 0 ? 'qty-zero' : 'qty-low'}">quedan ${i.quantity}</span></div>`
       )
       .join('');
   }
@@ -263,16 +263,16 @@ function renderInventoryTable(filter = '') {
     .map(
       (i) => `
     <tr>
-      <td data-label="SKU">${escapeHtml(i.sku || '—')}</td>
-      <td data-label="Name">${escapeHtml(i.name)}</td>
-      <td data-label="Category">${escapeHtml(i.category || '—')}</td>
-      <td class="${qtyClass(i)}" data-label="Qty">${i.quantity}</td>
-      <td data-label="Wholesale">${fmt(i.wholesalePrice)}</td>
-      <td data-label="SRP">${fmt(i.srp)}</td>
-      <td data-label="Margin">${marginPct(i.wholesalePrice, i.srp)}</td>
-      <td class="inventory-actions" data-label="Actions">
-        <button class="icon-btn" data-edit="${i.id}">Edit</button>
-        <button class="icon-btn" data-delete="${i.id}">Delete</button>
+      <td data-label="Código">${escapeHtml(i.sku || '—')}</td>
+      <td data-label="Producto">${escapeHtml(i.name)}</td>
+      <td data-label="Categoría">${escapeHtml(i.category || '—')}</td>
+      <td class="${qtyClass(i)}" data-label="Cant.">${i.quantity}</td>
+      <td data-label="Costo">${fmt(i.wholesalePrice)}</td>
+      <td data-label="Precio">${fmt(i.srp)}</td>
+      <td data-label="Margen">${marginPct(i.wholesalePrice, i.srp)}</td>
+      <td class="inventory-actions" data-label="Acciones">
+        <button class="icon-btn" data-edit="${i.id}">Editar</button>
+        <button class="icon-btn" data-delete="${i.id}">Eliminar</button>
       </td>
     </tr>`
     )
@@ -332,7 +332,7 @@ document.getElementById('btn-copy-inventory').addEventListener('click', async ()
   await loadItems();
   const message = buildInventoryShareMessage();
   if (!message) {
-    toast('No items in stock to share', true);
+    toast('No hay productos en existencia para compartir', true);
     return;
   }
   await copyToClipboard(message);
@@ -348,7 +348,7 @@ document.getElementById('item-cancel').addEventListener('click', () => itemDialo
 function openItemDialog(id) {
   itemForm.reset();
   itemForm.id.value = id || '';
-  document.getElementById('item-dialog-title').textContent = id ? 'Edit item' : 'Add item';
+  document.getElementById('item-dialog-title').textContent = id ? 'Editar producto' : 'Agregar producto';
 
   if (id) {
     const item = items.find((i) => i.id === id);
@@ -381,10 +381,10 @@ itemForm.addEventListener('submit', async (e) => {
   try {
     if (fd.get('id')) {
       await api('/items/' + fd.get('id'), { method: 'PUT', body: JSON.stringify(body) });
-      toast('Item updated');
+      toast('Producto actualizado');
     } else {
       await api('/items', { method: 'POST', body: JSON.stringify(body) });
-      toast('Item created');
+      toast('Producto creado');
     }
     itemDialog.close();
     await loadInventory();
@@ -395,10 +395,10 @@ itemForm.addEventListener('submit', async (e) => {
 
 async function deleteItem(id) {
   const item = items.find((i) => i.id === id);
-  if (!confirm(`Delete "${item?.name}"?`)) return;
+  if (!confirm(`¿Eliminar "${item?.name}"?`)) return;
   try {
     await api('/items/' + id, { method: 'DELETE' });
-    toast('Item deleted');
+    toast('Producto eliminado');
     await loadInventory();
   } catch (err) {
     toast(err.message, true);
@@ -415,12 +415,12 @@ document.getElementById('btn-import').addEventListener('click', async () => {
     const result = await api('/import/csv', { method: 'POST', body: JSON.stringify({ csv }) });
     resultEl.classList.add('success');
     resultEl.innerHTML = `
-      <strong>Import complete</strong><br>
-      Created ${result.created} new item(s), updated ${result.updated} existing.<br>
-      <ul>${result.rows.map((r) => `<li>${r.action}: ${escapeHtml(r.name)} (+${r.quantityAdded})</li>`).join('')}</ul>
+      <strong>Importación completa</strong><br>
+      Se crearon ${result.created} producto(s) nuevo(s) y se actualizaron ${result.updated} existente(s).<br>
+      <ul>${result.rows.map((r) => `<li>${r.action === 'created' ? 'creado' : 'actualizado'}: ${escapeHtml(r.name)} (+${r.quantityAdded})</li>`).join('')}</ul>
     `;
     document.getElementById('csv-input').value = '';
-    toast('CSV imported');
+    toast('CSV importado');
   } catch (err) {
     resultEl.classList.add('error');
     resultEl.textContent = err.message;
@@ -453,7 +453,7 @@ function filterPickerItems(query, { inStockOnly = false } = {}) {
 }
 
 function pickerDisplayName(itemId, { inStockOnly = false } = {}) {
-  if (itemId === 'custom') return 'Custom item…';
+  if (itemId === 'custom') return 'Producto personalizado…';
   const item = items.find((i) => i.id === itemId);
   if (!item) return '';
   let label = item.name;
@@ -465,7 +465,7 @@ function pickerDisplayName(itemId, { inStockOnly = false } = {}) {
 function renderItemPicker(selectedId, { inStockOnly = false, includeCustom = false } = {}) {
   const display =
     selectedId === 'custom'
-      ? 'Custom item…'
+      ? 'Producto personalizado…'
       : selectedId
         ? pickerDisplayName(selectedId, { inStockOnly })
         : '';
@@ -474,7 +474,7 @@ function renderItemPicker(selectedId, { inStockOnly = false, includeCustom = fal
       data-selected-id="${escapeHtml(selectedId || '')}"
       data-picker-mode="${inStockOnly ? 'stock' : 'all'}"
       data-include-custom="${includeCustom}">
-      <input type="text" class="item-picker-input" value="${escapeHtml(display)}" placeholder="Search items…" autocomplete="off" spellcheck="false">
+      <input type="text" class="item-picker-input" value="${escapeHtml(display)}" placeholder="Buscar productos…" autocomplete="off" spellcheck="false">
       <div class="item-picker-menu hidden" role="listbox"></div>
     </div>`;
 }
@@ -489,8 +489,10 @@ function populatePickerMenu(picker, query = '') {
     includeCustom &&
     (!q ||
       'custom'.includes(q) ||
-      'custom item'.includes(q) ||
-      q.includes('custom'));
+      'personalizado'.includes(q) ||
+      'producto personalizado'.includes(q) ||
+      q.includes('custom') ||
+      q.includes('personal'));
 
   let html = filtered
     .map(
@@ -509,10 +511,10 @@ function populatePickerMenu(picker, query = '') {
     .join('');
 
   if (showCustom) {
-    html += `<button type="button" class="item-picker-option item-picker-custom" data-id="custom">Custom item…</button>`;
+    html += `<button type="button" class="item-picker-option item-picker-custom" data-id="custom">Producto personalizado…</button>`;
   }
   if (!html) {
-    html = '<div class="item-picker-empty">No items found</div>';
+    html = '<div class="item-picker-empty">No se encontraron productos</div>';
   }
 
   menu.innerHTML = html;
@@ -589,7 +591,7 @@ function renderLineCell(label, controlHtml, { note = '' } = {}) {
 function renderSaleLines() {
   const container = document.getElementById('sale-lines');
   if (saleLines.length === 0) {
-    container.innerHTML = '<p class="hint">Add items to this sale.</p>';
+    container.innerHTML = '<p class="hint">Agrega productos a esta venta.</p>';
     updateSaleSummary();
     return;
   }
@@ -598,14 +600,14 @@ function renderSaleLines() {
     .map(
       (line, idx) => `
     <div class="line-row sale-line" data-idx="${idx}">
-      ${renderLineCell('Item', renderItemPicker(line.itemId, { inStockOnly: true }), { note: '<span class="line-note line-note-spacer" aria-hidden="true">&nbsp;</span>' })}
-      ${renderLineCell('Qty', `<input type="number" min="1" data-field="quantity" class="line-input" value="${line.quantity}">`, { note: '<span class="line-note line-note-spacer" aria-hidden="true">&nbsp;</span>' })}
-      ${renderLineCell('Unit price', `<input type="number" min="0" step="0.01" data-field="unitPrice" class="line-input" value="${line.unitPrice ?? ''}">`)}
-      ${renderLineCell('Line total', `<input type="text" class="line-input" readonly value="${fmt((line.unitPrice || 0) * line.quantity)}">`)}
+      ${renderLineCell('Producto', renderItemPicker(line.itemId, { inStockOnly: true }), { note: '<span class="line-note line-note-spacer" aria-hidden="true">&nbsp;</span>' })}
+      ${renderLineCell('Cant.', `<input type="number" min="1" data-field="quantity" class="line-input" value="${line.quantity}">`, { note: '<span class="line-note line-note-spacer" aria-hidden="true">&nbsp;</span>' })}
+      ${renderLineCell('Precio unitario', `<input type="number" min="0" step="0.01" data-field="unitPrice" class="line-input" value="${line.unitPrice ?? ''}">`)}
+      ${renderLineCell('Importe', `<input type="text" class="line-input" readonly value="${fmt((line.unitPrice || 0) * line.quantity)}">`)}
       <div class="line-cell line-cell-action">
         <span class="line-label line-label-empty" aria-hidden="true">&nbsp;</span>
         <div class="line-control">
-          <button type="button" class="icon-btn line-remove" data-remove>Remove</button>
+          <button type="button" class="icon-btn line-remove" data-remove>Quitar</button>
         </div>
       </div>
     </div>`
@@ -687,12 +689,12 @@ function updateSaleSummary() {
   document.getElementById('sale-summary').innerHTML =
     saleLines.length === 0
       ? ''
-      : `<strong>Subtotal:</strong> ${fmt(subtotal)} &nbsp;|&nbsp; <strong>Est. profit:</strong> ${fmt(profit)}`;
+      : `<strong>Subtotal:</strong> ${fmt(subtotal)} &nbsp;|&nbsp; <strong>Ganancia est.:</strong> ${fmt(profit)}`;
 }
 
 document.getElementById('btn-add-line').addEventListener('click', () => {
   if (items.filter((i) => i.quantity > 0).length === 0) {
-    toast('No items in stock', true);
+    toast('No hay productos en existencia', true);
     return;
   }
   saleLines.push({
@@ -708,11 +710,11 @@ document.getElementById('btn-complete-sale').addEventListener('click', async () 
   const form = document.getElementById('sale-form');
   if (!form.reportValidity()) return;
   if (saleLines.length === 0) {
-    toast('Add at least one item', true);
+    toast('Agrega al menos un producto', true);
     return;
   }
   if (saleLines.some((l) => !l.itemId)) {
-    toast('Select an item for each line', true);
+    toast('Selecciona un producto en cada renglón', true);
     return;
   }
 
@@ -731,7 +733,7 @@ document.getElementById('btn-complete-sale').addEventListener('click', async () 
 
   try {
     const sale = await api('/sales', { method: 'POST', body: JSON.stringify(body) });
-    toast(`Sale recorded — ${fmt(sale.subtotal)}`);
+    toast(`Venta registrada — ${fmt(sale.subtotal)}`);
     await loadSaleForm();
     showView('sales');
     document.querySelector('[data-view="sales"]').classList.add('active');
@@ -804,7 +806,7 @@ function buildEstimateText({ randomize = false } = {}) {
     const unitPrice = line.unitPrice ?? item?.srp ?? 0;
     const lineTotal = unitPrice * qty;
     subtotal += lineTotal;
-    itemLines.push(`${qty}× ${name} — ${fmt(unitPrice)} each`);
+    itemLines.push(`${qty}× ${name} — ${fmt(unitPrice)} c/u`);
   }
 
   const templates = cfg().shareTemplates;
@@ -846,7 +848,7 @@ function buildEstimateSavePayload() {
 async function saveCurrentEstimate() {
   const payload = buildEstimateSavePayload();
   if (!payload) {
-    toast('Add at least one item with a name and quantity', true);
+    toast('Agrega al menos un producto con nombre y cantidad', true);
     return null;
   }
 
@@ -875,7 +877,7 @@ async function loadEstimateHistory() {
 function renderEstimateHistory() {
   const container = document.getElementById('estimate-history');
   if (!savedEstimates.length) {
-    container.innerHTML = '<p class="hint">No saved estimates yet.</p>';
+    container.innerHTML = '<p class="hint">Aún no hay cotizaciones guardadas.</p>';
     return;
   }
 
@@ -885,7 +887,7 @@ function renderEstimateHistory() {
     <article class="estimate-history-card">
       <header>
         <div>
-          <strong>${est.customerName ? escapeHtml(est.customerName) : 'No name'}</strong>
+          <strong>${est.customerName ? escapeHtml(est.customerName) : 'Sin nombre'}</strong>
           <div class="meta">${fmtDate(est.createdAt)}</div>
         </div>
         <strong>${fmt(est.subtotal)}</strong>
@@ -894,12 +896,12 @@ function renderEstimateHistory() {
         ${est.lineItems
           .map(
             (l) =>
-              `<li>${l.quantity}× ${escapeHtml(l.itemName)} — ${fmt(l.unitPrice)} each</li>`
+              `<li>${l.quantity}× ${escapeHtml(l.itemName)} — ${fmt(l.unitPrice)} c/u</li>`
           )
           .join('')}
       </ul>
       <div class="estimate-history-actions">
-        <button type="button" class="primary" data-promote-estimate="${est.id}">Record as sale</button>
+        <button type="button" class="primary" data-promote-estimate="${est.id}">Registrar como venta</button>
       </div>
     </article>`
     )
@@ -913,7 +915,7 @@ function promoteEstimateToSale(estimate) {
   const skipped = estimate.lineItems.length - promotable.length;
 
   if (promotable.length === 0) {
-    toast('This estimate has no inventory items to sell', true);
+    toast('Esta cotización no tiene productos del inventario para vender', true);
     return;
   }
 
@@ -932,9 +934,9 @@ function promoteEstimateToSale(estimate) {
   document.getElementById('record-sale-section').scrollIntoView({ behavior: 'smooth', block: 'start' });
 
   if (skipped > 0) {
-    toast('Custom items skipped — add payment info and complete the sale', true);
+    toast('Se omitieron los productos personalizados — agrega los datos de pago y completa la venta', true);
   } else {
-    toast('Estimate loaded — add reference no. and complete the sale');
+    toast('Cotización cargada — agrega el no. de referencia y completa la venta');
   }
 
   setTimeout(() => form.elements.referenceNumber.focus(), 300);
@@ -952,25 +954,25 @@ function updateEstimateStockAlerts() {
 
   el.classList.remove('hidden');
   el.innerHTML = `
-    <strong>⚠️ Not enough stock</strong>
+    <strong>⚠️ No hay suficiente existencia</strong>
     <ul>${issues
       .map(
         (i) =>
-          `<li><strong>${escapeHtml(i.name)}</strong> — customer wants ${i.requested}, only ${i.available} in stock (${i.shortfall} short)</li>`
+          `<li><strong>${escapeHtml(i.name)}</strong> — el cliente quiere ${i.requested}, solo hay ${i.available} en existencia (faltan ${i.shortfall})</li>`
       )
       .join('')}</ul>`;
 }
 
 function updateEstimatePreview() {
   const preview = document.getElementById('estimate-preview');
-  preview.textContent = buildEstimateText({ randomize: false }) || 'Add items to see the estimate preview.';
+  preview.textContent = buildEstimateText({ randomize: false }) || 'Agrega productos para ver la vista previa de la cotización.';
   updateEstimateStockAlerts();
 }
 
 function renderEstimateLines() {
   const container = document.getElementById('estimate-lines');
   if (estimateLines.length === 0) {
-    container.innerHTML = '<p class="hint">Add the items the buyer requested.</p>';
+    container.innerHTML = '<p class="hint">Agrega los productos que pidió el cliente.</p>';
     updateEstimatePreview();
     return;
   }
@@ -985,21 +987,21 @@ function renderEstimateLines() {
       const overstock = item && issueIds.has(item.id);
 
       const itemControl = isCustom
-        ? `<input type="text" data-field="customName" class="line-input" value="${escapeHtml(line.customName || '')}" placeholder="Type item name">`
+        ? `<input type="text" data-field="customName" class="line-input" value="${escapeHtml(line.customName || '')}" placeholder="Escribe el nombre del producto">`
         : renderItemPicker(line.itemId, { inStockOnly: false, includeCustom: true });
       const stockNote = item
-        ? `<span class="line-note estimate-stock-hint ${line.quantity > item.quantity ? 'over' : ''}">${item.quantity} in stock</span>`
+        ? `<span class="line-note estimate-stock-hint ${line.quantity > item.quantity ? 'over' : ''}">${item.quantity} en existencia</span>`
         : '<span class="line-note line-note-spacer" aria-hidden="true">&nbsp;</span>';
 
       return `
     <div class="line-row estimate-line ${overstock ? 'overstock' : ''}" data-idx="${idx}">
-      ${renderLineCell('Item', itemControl, { note: '<span class="line-note line-note-spacer" aria-hidden="true">&nbsp;</span>' })}
-      ${renderLineCell('Qty', `<input type="number" min="1" data-field="quantity" class="line-input ${item && line.quantity > item.quantity ? 'qty-low' : ''}" value="${line.quantity}">`, { note: stockNote })}
-      ${renderLineCell('SRP', `<input type="number" min="0" step="0.01" data-field="unitPrice" class="line-input" value="${line.unitPrice ?? ''}">`)}
+      ${renderLineCell('Producto', itemControl, { note: '<span class="line-note line-note-spacer" aria-hidden="true">&nbsp;</span>' })}
+      ${renderLineCell('Cant.', `<input type="number" min="1" data-field="quantity" class="line-input ${item && line.quantity > item.quantity ? 'qty-low' : ''}" value="${line.quantity}">`, { note: stockNote })}
+      ${renderLineCell('Precio', `<input type="number" min="0" step="0.01" data-field="unitPrice" class="line-input" value="${line.unitPrice ?? ''}">`)}
       <div class="line-cell line-cell-action">
         <span class="line-label line-label-empty" aria-hidden="true">&nbsp;</span>
         <div class="line-control">
-          <button type="button" class="icon-btn line-remove" data-remove>Remove</button>
+          <button type="button" class="icon-btn line-remove" data-remove>Quitar</button>
         </div>
       </div>
     </div>`;
@@ -1066,7 +1068,7 @@ document.getElementById('estimate-customer-name').addEventListener('input', upda
 
 document.getElementById('btn-save-estimate').addEventListener('click', async () => {
   const saved = await saveCurrentEstimate();
-  if (saved) toast('Estimate saved');
+  if (saved) toast('Cotización guardada');
 });
 
 document.getElementById('estimate-history').addEventListener('click', (e) => {
@@ -1078,7 +1080,7 @@ document.getElementById('estimate-history').addEventListener('click', (e) => {
 
 document.getElementById('btn-add-estimate-line').addEventListener('click', () => {
   if (items.length === 0) {
-    toast('No inventory items — add items first', true);
+    toast('No hay productos en el inventario — agrega productos primero', true);
     return;
   }
   estimateLines.push({
@@ -1093,13 +1095,13 @@ document.getElementById('btn-add-estimate-line').addEventListener('click', () =>
 document.getElementById('btn-copy-estimate').addEventListener('click', async () => {
   const text = buildEstimateText({ randomize: true });
   if (!text) {
-    toast('Add at least one item with a name and quantity', true);
+    toast('Agrega al menos un producto con nombre y cantidad', true);
     return;
   }
   await saveCurrentEstimate();
   const issues = getEstimateStockIssues();
   if (issues.length > 0) {
-    toast(`Warning: ${issues.length} item(s) exceed stock`, true);
+    toast(`Aviso: ${issues.length} producto(s) exceden la existencia`, true);
   }
   await copyToClipboard(text);
 });
@@ -1115,7 +1117,7 @@ function buildShareMessage(sale) {
   const greetingTemplate = pickRandom(templates.salesGreetings);
   const greeting = greetingTemplate
     ? fillTemplate(greetingTemplate, templateVars({ name: sale.buyerName }))
-    : `Thank you, ${sale.buyerName}!`;
+    : `¡Gracias, ${sale.buyerName}!`;
   const items = sale.lineItems
     .map((l) => `• ${l.quantity}× ${l.itemName}`)
     .join('\n');
@@ -1147,7 +1149,7 @@ function renderSales(filter = '') {
 
   const list = document.getElementById('sales-list');
   if (filtered.length === 0) {
-    list.innerHTML = '<p class="hint">No sales yet.</p>';
+    list.innerHTML = '<p class="hint">Aún no hay ventas.</p>';
     return;
   }
 
@@ -1158,11 +1160,11 @@ function renderSales(filter = '') {
       <header>
         <div>
           <strong>${escapeHtml(s.buyerName)}</strong>
-          <div class="meta">${fmtDate(s.soldAt)} · ${escapeHtml(s.paymentMethod)} · Ref: ${escapeHtml(s.referenceNumber)}</div>
+          <div class="meta">${fmtDate(s.soldAt)} · ${escapeHtml(s.paymentMethod)} · Ref.: ${escapeHtml(s.referenceNumber)}</div>
         </div>
         <div>
           <strong>${fmt(s.subtotal)}</strong>
-          <div class="meta">Profit ${fmt(s.totalProfit)}</div>
+          <div class="meta">Ganancia ${fmt(s.totalProfit)}</div>
         </div>
       </header>
       <ul>
@@ -1170,7 +1172,7 @@ function renderSales(filter = '') {
       </ul>
       ${s.notes ? `<p class="meta">${escapeHtml(s.notes)}</p>` : ''}
       <div class="sale-actions">
-        <button type="button" class="secondary" data-share="${s.id}">Copy for social media</button>
+        <button type="button" class="secondary" data-share="${s.id}">Copiar para redes sociales</button>
       </div>
     </article>`
     )
@@ -1201,7 +1203,7 @@ function getPickupLocations() {
 function renderPickupLocationCards() {
   const container = document.getElementById('pickup-locations');
   const locations = getPickupLocations();
-  const hoursPlaceholder = cfg().pickup.hoursPlaceholder || 'e.g. 9:00 AM - 5:00 PM';
+  const hoursPlaceholder = cfg().pickup.hoursPlaceholder || 'ej. 9:00 - 17:00';
 
   container.innerHTML = locations
     .map(
@@ -1209,12 +1211,12 @@ function renderPickupLocationCards() {
     <article class="pickup-card" data-location-id="${escapeHtml(loc.id)}">
       <label class="pickup-toggle">
         <input type="checkbox" data-field="enabled">
-        <span class="pickup-toggle-text">Open for pick-up on this day</span>
+        <span class="pickup-toggle-text">Abierto para recoger este día</span>
       </label>
       <div class="pickup-card-body">
         <div class="pickup-card-title">${escapeHtml(loc.name)}</div>
         <div class="pickup-card-address">${escapeHtml(loc.address || '')}</div>
-        <label class="pickup-hours-label">Pick-Up hours
+        <label class="pickup-hours-label">Horario para recoger
           <input type="text" data-field="hours" placeholder="${escapeHtml(hoursPlaceholder)}">
         </label>
       </div>
@@ -1354,7 +1356,7 @@ function buildPickupShareMessage(state, { randomNoPickup = true } = {}) {
   const pickup = cfg().pickup;
   const noPickupMessages = cfg().shareTemplates.noPickupMessages || [];
   const lines = [
-    pickup.scheduleHeader || '📍 PICK-UP SCHEDULE',
+    pickup.scheduleHeader || '📍 HORARIO PARA RECOGER',
     fmtPickupDate(state.date),
     '',
   ];
@@ -1370,9 +1372,9 @@ function buildPickupShareMessage(state, { randomNoPickup = true } = {}) {
     if (active.length === 0) {
       lines.push(pickRandom(noPickupMessages));
     } else {
-      lines.push(pickup.activePointsLabel || "Today's pick-up points:", '');
+      lines.push(pickup.activePointsLabel || "Puntos para recoger hoy:", '');
       for (const loc of active) {
-        const hours = state.pickups[loc.id].hours || pickup.hoursTba || 'Hours TBA';
+        const hours = state.pickups[loc.id].hours || pickup.hoursTba || 'Horario por confirmar';
         lines.push(`• ${loc.name}`);
         lines.push(`  ${loc.address}`);
         lines.push(`  🕐 ${hours}`, '');
@@ -1386,9 +1388,9 @@ function buildPickupShareMessage(state, { randomNoPickup = true } = {}) {
 
   const contact = pickupConfig.contactNumber || cfg().contactNumber;
   if (contact) {
-    lines.push(`${pickup.contactLabel || 'Contact:'} ${contact}`);
+    lines.push(`${pickup.contactLabel || 'Contacto:'} ${contact}`);
   }
-  lines.push('', pickup.closingThanks || 'Thank you!');
+  lines.push('', pickup.closingThanks || '¡Gracias!');
 
   return lines.join('\n').replace(/\n{3,}/g, '\n\n');
 }
@@ -1408,7 +1410,7 @@ document.getElementById('pickup-notes').addEventListener('input', updatePickupPr
 document.getElementById('btn-save-pickup').addEventListener('click', async () => {
   const state = getPickupFormState();
   if (!state.date) {
-    toast('Choose a date', true);
+    toast('Elige una fecha', true);
     return;
   }
 
@@ -1416,7 +1418,7 @@ document.getElementById('btn-save-pickup').addEventListener('click', async () =>
     for (const loc of getPickupLocations()) {
       const entry = state.pickups[loc.id];
       if (entry?.enabled && !entry.hours) {
-        toast(`Set hours for ${loc.name}`, true);
+        toast(`Define el horario de ${loc.name}`, true);
         return;
       }
     }
@@ -1432,10 +1434,10 @@ document.getElementById('btn-save-pickup').addEventListener('click', async () =>
       }),
     });
     pickupConfig = await api('/pickup');
-    toast('Pick-Up schedule saved');
+    toast('Horario guardado');
     updatePickupPreview();
   } catch (err) {
-    toast(err.message || 'Could not save — restart the server (npm start)', true);
+    toast(err.message || 'No se pudo guardar — reinicia el servidor (npm start)', true);
   }
 });
 
@@ -1445,13 +1447,13 @@ document.getElementById('btn-copy-pickup').addEventListener('click', () => {
   if (!state.noPickup) {
     const hasEnabled = Object.values(state.pickups).some((p) => p.enabled);
     if (!hasEnabled) {
-      toast('Select pick-up locations or choose “No pick-up on this date”', true);
+      toast('Selecciona puntos de entrega o elige “Sin entregas en esta fecha”', true);
       return;
     }
     for (const loc of getPickupLocations()) {
       const entry = state.pickups[loc.id];
       if (entry?.enabled && !entry.hours) {
-        toast(`Set hours for ${loc.name}`, true);
+        toast(`Define el horario de ${loc.name}`, true);
         return;
       }
     }
@@ -1468,6 +1470,6 @@ document.getElementById('btn-copy-pickup').addEventListener('click', () => {
     updatePickupPreview();
     await loadDashboard();
   } catch (err) {
-    toast(err.message || 'Failed to load shop config', true);
+    toast(err.message || 'No se pudo cargar la configuración de la tienda', true);
   }
 })();

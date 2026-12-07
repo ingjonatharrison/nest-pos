@@ -1,101 +1,96 @@
 {
-  "shopName": "Nest POS",
-  "shopTagline": "Inventory & point of sale for small shops",
-  "country": "US",
-  "locale": "en-US",
+  "shopName": "Abarrotes POS",
+  "shopTagline": "Inventario y punto de venta para tiendas de abarrotes",
+  "country": "MX",
+  "locale": "es-MX",
   "currency": {
     "symbol": "$",
-    "locale": "en-US",
-    "code": "USD"
+    "locale": "es-MX",
+    "code": "MXN"
   },
-  "contactNumber": "(555) 123-4567",
+  "contactNumber": "(000) 000-0000",
   "defaultLowStockThreshold": 5,
-  "defaultPaymentMethod": "card",
+  "defaultPaymentMethod": "cash",
   "paymentMethods": [
-    { "value": "cash", "label": "Cash" },
-    { "value": "card", "label": "Card" },
-    { "value": "bank", "label": "Bank transfer" },
-    { "value": "digital_wallet", "label": "Digital wallet" },
-    { "value": "other", "label": "Other" }
+    { "value": "cash", "label": "Efectivo" },
+    { "value": "card", "label": "Tarjeta" },
+    { "value": "bank", "label": "Transferencia" },
+    { "value": "digital_wallet", "label": "Cartera digital" },
+    { "value": "other", "label": "Otro" }
   ],
-  "paymentReferencePlaceholder": "Transaction reference",
-  "estimatePaymentInfo": "Mode of payment: cash, card, or bank transfer.\nFor cash payments, please prepare the exact amount.",
+  "paymentReferencePlaceholder": "Referencia o folio",
+  "estimatePaymentInfo": "Formas de pago: efectivo, tarjeta o transferencia.\nSi pagas en efectivo, por favor trae el monto exacto.",
   "pickupLocations": [
     {
-      "id": "downtown-popup",
-      "name": "Downtown Pop-up Shop",
-      "address": "123 Main Street, Suite 4"
-    },
-    {
-      "id": "riverside-market",
-      "name": "Riverside Weekend Market",
-      "address": "Riverside Park, Vendor Lot B"
+      "id": "tienda-principal",
+      "name": "Tienda principal",
+      "address": "Calle y número de la tienda"
     }
   ],
   "pickup": {
-    "hoursPlaceholder": "e.g. 9:00 AM - 5:00 PM",
-    "notesPlaceholder": "Optional notes for customers",
-    "scheduleHeader": "📍 PICK-UP SCHEDULE",
-    "activePointsLabel": "Today's pick-up points:",
-    "hoursTba": "Hours TBA",
-    "closingThanks": "Thank you!",
-    "contactLabel": "Contact:"
+    "hoursPlaceholder": "ej. 9:00 - 17:00",
+    "notesPlaceholder": "Notas opcionales para los clientes",
+    "scheduleHeader": "📍 HORARIO PARA RECOGER",
+    "activePointsLabel": "Puntos para recoger hoy:",
+    "hoursTba": "Horario por confirmar",
+    "closingThanks": "¡Gracias!",
+    "contactLabel": "Contacto:"
   },
   "labels": {
-    "wholesalePrice": "Wholesale price",
-    "retailPrice": "Retail price (SRP)",
-    "categoryPlaceholder": "category, type…",
-    "defaultCategory": "Other",
-    "itemsPurchased": "Items purchased:"
+    "wholesalePrice": "Costo",
+    "retailPrice": "Precio de venta",
+    "categoryPlaceholder": "bebidas, botanas, lácteos…",
+    "defaultCategory": "Otros",
+    "itemsPurchased": "Productos comprados:"
   },
-  "backupFilePrefix": "nest-pos-backup",
-  "sampleCsv": "name,sku,quantity,wholesale,srp,category,low_stock\nCeramic Mug Set,MUG-001,12,8.50,14.99,home,5\nWooden Puzzle,PUZ-204,8,6.00,11.99,toys,3\nArtisan Candle,CAN-LAV,15,4.25,9.50,home,5",
+  "backupFilePrefix": "abarrotes-respaldo",
+  "sampleCsv": "name,sku,quantity,wholesale,srp,category,low_stock\nRefresco cola 600 ml,REF-600,24,11.50,16.00,bebidas,6\nGalletas surtidas,GAL-001,18,9.00,14.50,botanas,5\nLeche entera 1 L,LEC-001,12,22.00,28.00,lacteos,4",
   "shareTemplates": {
     "inventoryIntros": [
-      "Hi! Here's what we have available right now 🛍️",
-      "Available items — message us to order! ✨",
-      "Fresh stock update! Interested? Send us a message 😊",
-      "Check out what's in stock today 👇"
+      "¡Hola! Esto es lo que tenemos disponible ahorita 🛍️",
+      "Productos disponibles — ¡escríbenos para pedir! ✨",
+      "¡Actualización de existencias! ¿Te interesa? Mándanos mensaje 😊",
+      "Mira lo que hay hoy en la tienda 👇"
     ],
     "inventoryClosings": [
-      "Message us at {contact} to order. Thank you! 🙏",
-      "Contact us at {contact} to reserve yours.",
-      "Want to order? Reach us at {contact} — happy to help! ✨",
-      "Order via message at {contact}. We'll confirm availability right away! 😊"
+      "Escríbenos al {contact} para hacer tu pedido. ¡Gracias! 🙏",
+      "Contáctanos al {contact} para apartar el tuyo.",
+      "¿Quieres pedir? Escríbenos al {contact}, con gusto te ayudamos ✨",
+      "Haz tu pedido por mensaje al {contact}. ¡Te confirmamos disponibilidad enseguida! 😊"
     ],
     "estimateIntros": [
-      "Hi! Here's your estimate:",
-      "Hello! Estimate for your order:",
-      "Hi! Price estimate based on your request:"
+      "¡Hola! Aquí está tu cotización:",
+      "¡Hola! Cotización de tu pedido:",
+      "¡Hola! Cotización de precios según lo que pediste:"
     ],
     "estimateIntrosNamed": [
-      "Hi {name}! Here's your estimate:",
-      "Hello {name}! Estimate for your order:",
-      "Hi {name}! Price estimate based on your request:"
+      "¡Hola {name}! Aquí está tu cotización:",
+      "¡Hola {name}! Cotización de tu pedido:",
+      "¡Hola {name}! Cotización de precios según lo que pediste:"
     ],
     "estimateClosings": [
-      "Message us at {contact} to confirm your order. Thank you! 🙏",
-      "Contact us at {contact} to proceed.",
-      "Reply to confirm — {contact}. Happy to help! ✨"
+      "Escríbenos al {contact} para confirmar tu pedido. ¡Gracias! 🙏",
+      "Contáctanos al {contact} para continuar.",
+      "Responde para confirmar — {contact}. ¡Con gusto te ayudamos! ✨"
     ],
     "salesGreetings": [
-      "Thank you, {name}! 🙏",
-      "Shoutout to {name} — thank you for your order! 🎉",
-      "Thank you so much, {name}! 🙌",
-      "Thanks {name}! Your order means a lot to us! 💫"
+      "¡Gracias, {name}! 🙏",
+      "Un saludo a {name} — ¡gracias por tu compra! 🎉",
+      "¡Muchas gracias, {name}! 🙌",
+      "¡Gracias {name}! Tu compra significa mucho para nosotros 💫"
     ],
     "salesClosings": [
-      "Thank you for your support — enjoy your purchase! ✨",
-      "We appreciate you! Come back anytime! 🎁",
-      "Thank you for choosing us! Your support keeps our shop going! ✨",
-      "Enjoy your order! See you on the next restock! 🚀"
+      "Gracias por tu apoyo — ¡disfruta tu compra! ✨",
+      "¡Te lo agradecemos! Vuelve cuando quieras 🎁",
+      "¡Gracias por elegirnos! Tu apoyo mantiene a flote la tienda ✨",
+      "¡Disfruta tu pedido! Nos vemos en el próximo surtido 🚀"
     ],
     "noPickupMessages": [
-      "No pick-up scheduled for this date yet. We will post pick-up hours here once they are confirmed.",
-      "Pick-up hours for this date are not set yet. Please check back later.",
-      "No pick-up today. We will share the pick-up schedule here when available.",
-      "Pick-up schedule coming soon for this date. Thank you for your patience!"
+      "Aún no hay entregas programadas para esta fecha. Publicaremos el horario en cuanto se confirme.",
+      "El horario para recoger en esta fecha todavía no está definido. Vuelve a revisar más tarde.",
+      "Hoy no hay entregas. Compartiremos el horario aquí cuando esté disponible.",
+      "El horario para recoger en esta fecha llegará pronto. ¡Gracias por tu paciencia!"
     ],
-    "copiedToast": "Copied — paste on your page"
+    "copiedToast": "Copiado — pégalo en tu página"
   }
 }

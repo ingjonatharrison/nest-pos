@@ -221,15 +221,15 @@ app.get('/api/items', (_req, res) => {
 app.post('/api/items', (req, res) => {
   const { name, sku, quantity = 0, wholesalePrice, srp, category, lowStockThreshold = LOW_STOCK_DEFAULT } = req.body;
   if (!name || !String(name).trim()) {
-    return res.status(400).json({ error: 'Name is required' });
+    return res.status(400).json({ error: 'El nombre es obligatorio' });
   }
 
   const items = readJson('items.json');
   if (findItem(items, { name })) {
-    return res.status(409).json({ error: 'Item with this name already exists' });
+    return res.status(409).json({ error: 'Ya existe un producto con ese nombre' });
   }
   if (sku && items.some((i) => i.sku && normalizeSku(i.sku) === normalizeSku(sku))) {
-    return res.status(409).json({ error: 'Item with this SKU already exists' });
+    return res.status(409).json({ error: 'Ya existe un producto con ese código' });
   }
 
   const item = {
@@ -253,7 +253,7 @@ app.post('/api/items', (req, res) => {
 app.put('/api/items/:id', (req, res) => {
   const items = readJson('items.json');
   const idx = items.findIndex((i) => i.id === req.params.id);
-  if (idx === -1) return res.status(404).json({ error: 'Item not found' });
+  if (idx === -1) return res.status(404).json({ error: 'Producto no encontrado' });
 
   const { name, sku, quantity, wholesalePrice, srp, category, lowStockThreshold } = req.body;
   if (name != null) items[idx].name = String(name).trim();
@@ -277,7 +277,7 @@ app.delete('/api/items/:id', (req, res) => {
   const items = readJson('items.json');
   const filtered = items.filter((i) => i.id !== req.params.id);
   if (filtered.length === items.length) {
-    return res.status(404).json({ error: 'Item not found' });
+    return res.status(404).json({ error: 'Producto no encontrado' });
   }
   writeJson('items.json', filtered);
   res.json({ ok: true });
@@ -288,12 +288,12 @@ app.delete('/api/items/:id', (req, res) => {
 app.post('/api/import/csv', (req, res) => {
   const { csv } = req.body;
   if (!csv || !String(csv).trim()) {
-    return res.status(400).json({ error: 'CSV text is required' });
+    return res.status(400).json({ error: 'Se requiere el texto del CSV' });
   }
 
   const rows = parseCsv(String(csv));
   if (rows.length === 0) {
-    return res.status(400).json({ error: 'No valid rows found. Need at least a name column.' });
+    return res.status(400).json({ error: 'No se encontraron filas válidas. Se necesita al menos la columna name.' });
   }
 
   const items = readJson('items.json');
@@ -370,13 +370,13 @@ app.post('/api/sales', (req, res) => {
   } = req.body;
 
   if (!buyerName || !String(buyerName).trim()) {
-    return res.status(400).json({ error: 'Buyer name is required' });
+    return res.status(400).json({ error: 'El nombre del cliente es obligatorio' });
   }
   if (!referenceNumber || !String(referenceNumber).trim()) {
-    return res.status(400).json({ error: 'Reference number is required' });
+    return res.status(400).json({ error: 'El número de referencia es obligatorio' });
   }
   if (!Array.isArray(lineItems) || lineItems.length === 0) {
-    return res.status(400).json({ error: 'At least one line item is required' });
+    return res.status(400).json({ error: 'Se requiere al menos un producto' });
   }
 
   const items = readJson('items.json');
@@ -386,15 +386,15 @@ app.post('/api/sales', (req, res) => {
   for (const line of lineItems) {
     const item = itemMap.get(line.itemId);
     if (!item) {
-      return res.status(400).json({ error: `Unknown item: ${line.itemId}` });
+      return res.status(400).json({ error: `Producto desconocido: ${line.itemId}` });
     }
     const qty = Number(line.quantity);
     if (!qty || qty <= 0) {
-      return res.status(400).json({ error: `Invalid quantity for ${item.name}` });
+      return res.status(400).json({ error: `Cantidad inválida para ${item.name}` });
     }
     if (item.quantity < qty) {
       return res.status(400).json({
-        error: `Not enough stock for ${item.name} (have ${item.quantity}, need ${qty})`,
+        error: `No hay suficiente existencia de ${item.name} (hay ${item.quantity}, se necesitan ${qty})`,
       });
     }
 
@@ -578,24 +578,24 @@ app.get('/api/export/backup.json', (_req, res) => {
 app.post('/api/import/backup', (req, res) => {
   const { files } = req.body;
   if (!files || typeof files !== 'object') {
-    return res.status(400).json({ error: 'Backup must include a files object' });
+    return res.status(400).json({ error: 'El respaldo debe incluir un objeto files' });
   }
 
   const restored = [];
   for (const name of BACKUP_FILES) {
     if (files[name] === undefined) continue;
     if (!Array.isArray(files[name]) && name !== 'pickup.json') {
-      return res.status(400).json({ error: `${name} must be a JSON array` });
+      return res.status(400).json({ error: `${name} debe ser un arreglo JSON` });
     }
     if (name === 'pickup.json' && (typeof files[name] !== 'object' || Array.isArray(files[name]))) {
-      return res.status(400).json({ error: 'pickup.json must be a JSON object' });
+      return res.status(400).json({ error: 'pickup.json debe ser un objeto JSON' });
     }
     writeJson(name, files[name]);
     restored.push(name);
   }
 
   if (restored.length === 0) {
-    return res.status(400).json({ error: 'No recognized data files in backup' });
+    return res.status(400).json({ error: 'El respaldo no contiene archivos de datos reconocidos' });
   }
 
   res.json({ ok: true, restored });
@@ -610,12 +610,12 @@ app.get('/api/pickup', (_req, res) => {
 app.put('/api/pickup/schedule/:date', (req, res) => {
   const date = req.params.date;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-    return res.status(400).json({ error: 'Date must be YYYY-MM-DD' });
+    return res.status(400).json({ error: 'La fecha debe tener el formato AAAA-MM-DD' });
   }
 
   const { pickups, notes, noPickup } = req.body;
   if (!pickups || typeof pickups !== 'object') {
-    return res.status(400).json({ error: 'pickups object is required' });
+    return res.status(400).json({ error: 'Se requiere el objeto pickups' });
   }
 
   const isNoPickup = Boolean(noPickup);
@@ -661,7 +661,7 @@ app.post('/api/estimates', (req, res) => {
   const { customerName, lineItems } = req.body;
 
   if (!Array.isArray(lineItems) || lineItems.length === 0) {
-    return res.status(400).json({ error: 'At least one line item is required' });
+    return res.status(400).json({ error: 'Se requiere al menos un producto' });
   }
 
   const items = readJson('items.json');
@@ -701,7 +701,7 @@ app.post('/api/estimates', (req, res) => {
   }
 
   if (resolved.length === 0) {
-    return res.status(400).json({ error: 'No valid line items to save' });
+    return res.status(400).json({ error: 'No hay productos válidos para guardar' });
   }
 
   const subtotal = resolved.reduce((s, l) => s + l.lineTotal, 0);
