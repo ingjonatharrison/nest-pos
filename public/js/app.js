@@ -3,8 +3,6 @@ const API = '/api';
 let items = [];
 let sales = [];
 let saleLines = [];
-let estimateLines = [];
-let savedEstimates = [];
 let shopConfig = null;
 
 function cfg() {
@@ -12,10 +10,7 @@ function cfg() {
     currency: { symbol: '$', locale: 'es-MX' },
     locale: 'es-MX',
     defaultLowStockThreshold: 5,
-    contactNumber: '',
-    labels: { defaultCategory: 'Otros', itemsPurchased: 'Productos comprados:' },
-    pickup: {},
-    shareTemplates: {},
+    labels: { defaultCategory: 'Otros' },
   };
 }
 
@@ -31,19 +26,6 @@ function fmtDate(iso) {
     dateStyle: 'medium',
     timeStyle: 'short',
   });
-}
-
-function fillTemplate(str, vars = {}) {
-  return String(str).replace(/\{(\w+)\}/g, (_, key) => vars[key] ?? '');
-}
-
-function templateVars(extra = {}) {
-  return { contact: cfg().contactNumber || '', ...extra };
-}
-
-function pickRandom(arr) {
-  if (!arr?.length) return '';
-  return arr[Math.floor(Math.random() * arr.length)];
 }
 
 async function loadShopConfig() {
@@ -71,9 +53,6 @@ async function loadShopConfig() {
 
   const refInput = document.getElementById('payment-ref-input');
   if (refInput) refInput.placeholder = shopConfig.paymentReferencePlaceholder;
-
-  const notesInput = document.getElementById('pickup-notes');
-  if (notesInput) notesInput.placeholder = shopConfig.pickup.notesPlaceholder;
 
   renderPaymentMethodSelect();
 }
@@ -107,24 +86,6 @@ function toast(msg, isError = false) {
   }, 3500);
 }
 
-async function copyToClipboard(text) {
-  const copiedMsg = cfg().shareTemplates.copiedToast || 'Copiado — pégalo en tu página';
-  try {
-    await navigator.clipboard.writeText(text);
-    toast(copiedMsg);
-  } catch {
-    const ta = document.createElement('textarea');
-    ta.value = text;
-    ta.style.position = 'fixed';
-    ta.style.left = '-9999px';
-    document.body.appendChild(ta);
-    ta.select();
-    document.execCommand('copy');
-    document.body.removeChild(ta);
-    toast(copiedMsg);
-  }
-}
-
 function renderPaymentMethodSelect() {
   const select = document.getElementById('payment-method-select');
   if (!select || !shopConfig) return;
@@ -156,7 +117,6 @@ async function refreshCurrentView(view) {
   if (view === 'inventory') await loadInventory();
   if (view === 'sale') await loadSaleForm();
   if (view === 'sales') await loadSales();
-  if (view === 'pickup') await loadPickup();
 }
 
 async function loadItems() {
@@ -290,54 +250,6 @@ document.getElementById('inventory-search').addEventListener('input', (e) => {
   renderInventoryTable(e.target.value);
 });
 
-function buildInventoryShareMessage() {
-  const templates = cfg().shareTemplates;
-  const inStock = items.filter((i) => i.quantity > 0);
-  if (inStock.length === 0) {
-    return null;
-  }
-
-  const defaultCategory = cfg().labels.defaultCategory;
-  const byCategory = new Map();
-  for (const item of inStock) {
-    const cat = (item.category || '').trim() || defaultCategory;
-    if (!byCategory.has(cat)) byCategory.set(cat, []);
-    byCategory.get(cat).push(item);
-  }
-
-  const sortedCategories = [...byCategory.keys()].sort((a, b) => {
-    if (a === defaultCategory) return 1;
-    if (b === defaultCategory) return -1;
-    return a.localeCompare(b);
-  });
-
-  const lines = [pickRandom(templates.inventoryIntros), ''];
-
-  for (const cat of sortedCategories) {
-    const catItems = byCategory.get(cat).sort((a, b) => a.name.localeCompare(b.name));
-    lines.push(cat.toUpperCase());
-    for (const item of catItems) {
-      lines.push(`• ${item.name}`);
-    }
-    lines.push('');
-  }
-
-  const closing = pickRandom(templates.inventoryClosings);
-  if (closing) lines.push('', fillTemplate(closing, templateVars()));
-
-  return lines.join('\n').trim();
-}
-
-document.getElementById('btn-copy-inventory').addEventListener('click', async () => {
-  await loadItems();
-  const message = buildInventoryShareMessage();
-  if (!message) {
-    toast('No hay productos en existencia para compartir', true);
-    return;
-  }
-  await copyToClipboard(message);
-});
-
 // Item dialog
 const itemDialog = document.getElementById('item-dialog');
 const itemForm = document.getElementById('item-form');
@@ -432,12 +344,8 @@ document.getElementById('btn-import').addEventListener('click', async () => {
 async function loadSaleForm() {
   await loadItems();
   saleLines = [];
-  estimateLines = [];
   document.getElementById('sale-form').reset();
-  document.getElementById('estimate-customer-name').value = '';
   renderSaleLines();
-  renderEstimateLines();
-  await loadEstimateHistory();
 }
 
 function filterPickerItems(query, { inStockOnly = false } = {}) {
@@ -453,7 +361,6 @@ function filterPickerItems(query, { inStockOnly = false } = {}) {
 }
 
 function pickerDisplayName(itemId, { inStockOnly = false } = {}) {
-  if (itemId === 'custom') return 'Producto personalizado…';
   const item = items.find((i) => i.id === itemId);
   if (!item) return '';
   let label = item.name;
@@ -462,18 +369,12 @@ function pickerDisplayName(itemId, { inStockOnly = false } = {}) {
   return label;
 }
 
-function renderItemPicker(selectedId, { inStockOnly = false, includeCustom = false } = {}) {
-  const display =
-    selectedId === 'custom'
-      ? 'Producto personalizado…'
-      : selectedId
-        ? pickerDisplayName(selectedId, { inStockOnly })
-        : '';
+function renderItemPicker(selectedId, { inStockOnly = false } = {}) {
+  const display = selectedId ? pickerDisplayName(selectedId, { inStockOnly }) : '';
   return `
     <div class="item-picker"
       data-selected-id="${escapeHtml(selectedId || '')}"
-      data-picker-mode="${inStockOnly ? 'stock' : 'all'}"
-      data-include-custom="${includeCustom}">
+      data-picker-mode="${inStockOnly ? 'stock' : 'all'}">
       <input type="text" class="item-picker-input" value="${escapeHtml(display)}" placeholder="Buscar productos…" autocomplete="off" spellcheck="false">
       <div class="item-picker-menu hidden" role="listbox"></div>
     </div>`;
@@ -482,18 +383,7 @@ function renderItemPicker(selectedId, { inStockOnly = false, includeCustom = fal
 function populatePickerMenu(picker, query = '') {
   const menu = picker.querySelector('.item-picker-menu');
   const inStockOnly = picker.dataset.pickerMode === 'stock';
-  const includeCustom = picker.dataset.includeCustom === 'true';
   const filtered = filterPickerItems(query, { inStockOnly });
-  const q = query.toLowerCase().trim();
-  const showCustom =
-    includeCustom &&
-    (!q ||
-      'custom'.includes(q) ||
-      'personalizado'.includes(q) ||
-      'producto personalizado'.includes(q) ||
-      q.includes('custom') ||
-      q.includes('personal'));
-
   let html = filtered
     .map(
       (i) => `
@@ -510,9 +400,6 @@ function populatePickerMenu(picker, query = '') {
     )
     .join('');
 
-  if (showCustom) {
-    html += `<button type="button" class="item-picker-option item-picker-custom" data-id="custom">Producto personalizado…</button>`;
-  }
   if (!html) {
     html = '<div class="item-picker-empty">No se encontraron productos</div>';
   }
@@ -615,15 +502,6 @@ function renderSaleLines() {
     .join('');
 
   updateSaleSummary();
-}
-
-function focusLastPicker(containerId) {
-  const rows = document.querySelectorAll(`#${containerId} .line-row`);
-  const input = rows[rows.length - 1]?.querySelector('.item-picker-input');
-  if (input) {
-    input.focus();
-    input.select();
-  }
 }
 
 function focusLastPicker(containerId) {
@@ -743,407 +621,23 @@ document.getElementById('btn-complete-sale').addEventListener('click', async () 
   }
 });
 
-// Buyer estimate
-function getEstimateCustomerName() {
-  return document.getElementById('estimate-customer-name').value.trim();
-}
-
-function estimateIntro(customerName, randomize) {
-  const templates = cfg().shareTemplates;
-  if (customerName) {
-    const named = templates.estimateIntrosNamed || [];
-    const template = randomize ? pickRandom(named) : named[0];
-    return template ? fillTemplate(template, templateVars({ name: customerName })) : '';
-  }
-  const intros = templates.estimateIntros || [];
-  return randomize ? pickRandom(intros) : intros[0] || '';
-}
-
-function estimateLineName(line) {
-  if (line.itemId === 'custom') return (line.customName || '').trim();
-  const item = items.find((i) => i.id === line.itemId);
-  return item?.name || '';
-}
-
-function getEstimateStockIssues(lines = estimateLines) {
-  const requestedByItem = new Map();
-
-  for (const line of lines) {
-    if (line.itemId === 'custom' || !line.itemId) continue;
-    const qty = Number(line.quantity) || 0;
-    if (qty <= 0) continue;
-    requestedByItem.set(line.itemId, (requestedByItem.get(line.itemId) || 0) + qty);
-  }
-
-  const issues = [];
-  for (const [itemId, requested] of requestedByItem) {
-    const item = items.find((i) => i.id === itemId);
-    if (!item) continue;
-    if (requested > item.quantity) {
-      issues.push({
-        itemId,
-        name: item.name,
-        requested,
-        available: item.quantity,
-        shortfall: requested - item.quantity,
-      });
-    }
-  }
-  return issues.sort((a, b) => a.name.localeCompare(b.name));
-}
-
-function buildEstimateText({ randomize = false } = {}) {
-  const valid = estimateLines.filter((l) => estimateLineName(l) && l.quantity > 0);
-  if (valid.length === 0) return null;
-
-  let subtotal = 0;
-  const itemLines = [];
-
-  for (const line of valid) {
-    const name = estimateLineName(line);
-    const qty = Number(line.quantity) || 1;
-    const item = line.itemId !== 'custom' ? items.find((i) => i.id === line.itemId) : null;
-    const unitPrice = line.unitPrice ?? item?.srp ?? 0;
-    const lineTotal = unitPrice * qty;
-    subtotal += lineTotal;
-    itemLines.push(`${qty}× ${name} — ${fmt(unitPrice)} c/u`);
-  }
-
-  const templates = cfg().shareTemplates;
-  const intro = estimateIntro(getEstimateCustomerName(), randomize);
-  const closingTemplate = randomize
-    ? pickRandom(templates.estimateClosings)
-    : templates.estimateClosings?.[0];
-  const closing = closingTemplate ? fillTemplate(closingTemplate, templateVars()) : '';
-  const paymentInfo = cfg().estimatePaymentInfo;
-
-  return [
-    intro,
-    '',
-    ...itemLines,
-    '',
-    `Total: ${fmt(subtotal)}`,
-    '',
-    paymentInfo,
-    '',
-    closing,
-  ].join('\n');
-}
-
-function buildEstimateSavePayload() {
-  const valid = estimateLines.filter((l) => estimateLineName(l) && l.quantity > 0);
-  if (valid.length === 0) return null;
-
-  return {
-    customerName: getEstimateCustomerName(),
-    lineItems: valid.map((line) => ({
-      itemId: line.itemId,
-      customName: line.customName || null,
-      quantity: line.quantity,
-      unitPrice: line.unitPrice,
-    })),
-  };
-}
-
-async function saveCurrentEstimate() {
-  const payload = buildEstimateSavePayload();
-  if (!payload) {
-    toast('Agrega al menos un producto con nombre y cantidad', true);
-    return null;
-  }
-
-  try {
-    const saved = await api('/estimates', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    });
-    await loadEstimateHistory();
-    return saved;
-  } catch (err) {
-    toast(err.message, true);
-    return null;
-  }
-}
-
-async function loadEstimateHistory() {
-  try {
-    savedEstimates = await api('/estimates');
-  } catch {
-    savedEstimates = [];
-  }
-  renderEstimateHistory();
-}
-
-function renderEstimateHistory() {
-  const container = document.getElementById('estimate-history');
-  if (!savedEstimates.length) {
-    container.innerHTML = '<p class="hint">Aún no hay cotizaciones guardadas.</p>';
-    return;
-  }
-
-  container.innerHTML = savedEstimates
-    .map(
-      (est) => `
-    <article class="estimate-history-card">
-      <header>
-        <div>
-          <strong>${est.customerName ? escapeHtml(est.customerName) : 'Sin nombre'}</strong>
-          <div class="meta">${fmtDate(est.createdAt)}</div>
-        </div>
-        <strong>${fmt(est.subtotal)}</strong>
-      </header>
-      <ul>
-        ${est.lineItems
-          .map(
-            (l) =>
-              `<li>${l.quantity}× ${escapeHtml(l.itemName)} — ${fmt(l.unitPrice)} c/u</li>`
-          )
-          .join('')}
-      </ul>
-      <div class="estimate-history-actions">
-        <button type="button" class="primary" data-promote-estimate="${est.id}">Registrar como venta</button>
-      </div>
-    </article>`
-    )
-    .join('');
-}
-
-function promoteEstimateToSale(estimate) {
-  const promotable = estimate.lineItems.filter(
-    (l) => l.itemId && l.itemId !== 'custom'
-  );
-  const skipped = estimate.lineItems.length - promotable.length;
-
-  if (promotable.length === 0) {
-    toast('Esta cotización no tiene productos del inventario para vender', true);
-    return;
-  }
-
-  const form = document.getElementById('sale-form');
-  form.elements.buyerName.value = estimate.customerName || '';
-  form.elements.referenceNumber.value = '';
-  form.elements.notes.value = '';
-
-  saleLines = promotable.map((l) => ({
-    itemId: l.itemId,
-    quantity: l.quantity,
-    unitPrice: l.unitPrice,
-  }));
-  renderSaleLines();
-
-  document.getElementById('record-sale-section').scrollIntoView({ behavior: 'smooth', block: 'start' });
-
-  if (skipped > 0) {
-    toast('Se omitieron los productos personalizados — agrega los datos de pago y completa la venta', true);
-  } else {
-    toast('Cotización cargada — agrega el no. de referencia y completa la venta');
-  }
-
-  setTimeout(() => form.elements.referenceNumber.focus(), 300);
-}
-
-function updateEstimateStockAlerts() {
-  const issues = getEstimateStockIssues();
-  const el = document.getElementById('estimate-stock-alerts');
-
-  if (issues.length === 0) {
-    el.classList.add('hidden');
-    el.innerHTML = '';
-    return;
-  }
-
-  el.classList.remove('hidden');
-  el.innerHTML = `
-    <strong>⚠️ No hay suficiente existencia</strong>
-    <ul>${issues
-      .map(
-        (i) =>
-          `<li><strong>${escapeHtml(i.name)}</strong> — el cliente quiere ${i.requested}, solo hay ${i.available} en existencia (faltan ${i.shortfall})</li>`
-      )
-      .join('')}</ul>`;
-}
-
-function updateEstimatePreview() {
-  const preview = document.getElementById('estimate-preview');
-  preview.textContent = buildEstimateText({ randomize: false }) || 'Agrega productos para ver la vista previa de la cotización.';
-  updateEstimateStockAlerts();
-}
-
-function renderEstimateLines() {
-  const container = document.getElementById('estimate-lines');
-  if (estimateLines.length === 0) {
-    container.innerHTML = '<p class="hint">Agrega los productos que pidió el cliente.</p>';
-    updateEstimatePreview();
-    return;
-  }
-
-  const stockIssues = getEstimateStockIssues();
-  const issueIds = new Set(stockIssues.map((i) => i.itemId));
-
-  container.innerHTML = estimateLines
-    .map((line, idx) => {
-      const isCustom = line.itemId === 'custom';
-      const item = !isCustom && line.itemId ? items.find((i) => i.id === line.itemId) : null;
-      const overstock = item && issueIds.has(item.id);
-
-      const itemControl = isCustom
-        ? `<input type="text" data-field="customName" class="line-input" value="${escapeHtml(line.customName || '')}" placeholder="Escribe el nombre del producto">`
-        : renderItemPicker(line.itemId, { inStockOnly: false, includeCustom: true });
-      const stockNote = item
-        ? `<span class="line-note estimate-stock-hint ${line.quantity > item.quantity ? 'over' : ''}">${item.quantity} en existencia</span>`
-        : '<span class="line-note line-note-spacer" aria-hidden="true">&nbsp;</span>';
-
-      return `
-    <div class="line-row estimate-line ${overstock ? 'overstock' : ''}" data-idx="${idx}">
-      ${renderLineCell('Producto', itemControl, { note: '<span class="line-note line-note-spacer" aria-hidden="true">&nbsp;</span>' })}
-      ${renderLineCell('Cant.', `<input type="number" min="1" data-field="quantity" class="line-input ${item && line.quantity > item.quantity ? 'qty-low' : ''}" value="${line.quantity}">`, { note: stockNote })}
-      ${renderLineCell('Precio', `<input type="number" min="0" step="0.01" data-field="unitPrice" class="line-input" value="${line.unitPrice ?? ''}">`)}
-      <div class="line-cell line-cell-action">
-        <span class="line-label line-label-empty" aria-hidden="true">&nbsp;</span>
-        <div class="line-control">
-          <button type="button" class="icon-btn line-remove" data-remove>Quitar</button>
-        </div>
-      </div>
-    </div>`;
-    })
-    .join('');
-
-  updateEstimatePreview();
-}
-
-function handleEstimateInput(e) {
-  const row = e.target.closest('.estimate-line');
-  if (!row || !e.target.dataset.field) return;
-
-  const idx = Number(row.dataset.idx);
-  const line = estimateLines[idx];
-  if (!line) return;
-
-  const field = e.target.dataset.field;
-
-  if (field === 'customName') {
-    line.customName = e.target.value;
-    updateEstimatePreview();
-  } else if (field === 'quantity') {
-    line.quantity = Number(e.target.value) || 1;
-    renderEstimateLines();
-  } else if (field === 'unitPrice') {
-    line.unitPrice = Number(e.target.value) || 0;
-    updateEstimatePreview();
-  }
-}
-
-function handleEstimatePick(e) {
-  const row = e.target.closest('.estimate-line');
-  if (!row) return;
-  const idx = Number(row.dataset.idx);
-  const line = estimateLines[idx];
-  if (!line) return;
-
-  line.itemId = e.detail.itemId;
-  if (e.detail.itemId === 'custom') {
-    line.customName = line.customName || '';
-  } else {
-    const item = items.find((i) => i.id === e.detail.itemId);
-    line.unitPrice = item?.srp ?? line.unitPrice ?? 0;
-  }
-  renderEstimateLines();
-}
-
-function handleEstimateClick(e) {
-  const removeBtn = e.target.closest('[data-remove]');
-  if (!removeBtn) return;
-  const row = removeBtn.closest('.estimate-line');
-  if (!row) return;
-  estimateLines.splice(Number(row.dataset.idx), 1);
-  renderEstimateLines();
-}
-
-document.getElementById('estimate-lines').addEventListener('change', handleEstimateInput);
-document.getElementById('estimate-lines').addEventListener('input', handleEstimateInput);
-document.getElementById('estimate-lines').addEventListener('click', handleEstimateClick);
-document.getElementById('estimate-lines').addEventListener('itempick', handleEstimatePick);
-
-document.getElementById('estimate-customer-name').addEventListener('input', updateEstimatePreview);
-
-document.getElementById('btn-save-estimate').addEventListener('click', async () => {
-  const saved = await saveCurrentEstimate();
-  if (saved) toast('Cotización guardada');
-});
-
-document.getElementById('estimate-history').addEventListener('click', (e) => {
-  const btn = e.target.closest('[data-promote-estimate]');
-  if (!btn) return;
-  const estimate = savedEstimates.find((est) => est.id === btn.dataset.promoteEstimate);
-  if (estimate) promoteEstimateToSale(estimate);
-});
-
-document.getElementById('btn-add-estimate-line').addEventListener('click', () => {
-  if (items.length === 0) {
-    toast('No hay productos en el inventario — agrega productos primero', true);
-    return;
-  }
-  estimateLines.push({
-    itemId: '',
-    quantity: 1,
-    unitPrice: null,
-  });
-  renderEstimateLines();
-  focusLastPicker('estimate-lines');
-});
-
-document.getElementById('btn-copy-estimate').addEventListener('click', async () => {
-  const text = buildEstimateText({ randomize: true });
-  if (!text) {
-    toast('Agrega al menos un producto con nombre y cantidad', true);
-    return;
-  }
-  await saveCurrentEstimate();
-  const issues = getEstimateStockIssues();
-  if (issues.length > 0) {
-    toast(`Aviso: ${issues.length} producto(s) exceden la existencia`, true);
-  }
-  await copyToClipboard(text);
-});
-
 // Sales log
+function paymentLabel(value) {
+  const m = (shopConfig?.paymentMethods || []).find((x) => x.value === value);
+  return m ? m.label : value;
+}
+
 async function loadSales() {
   sales = await api('/sales');
   renderSales(document.getElementById('sales-search').value);
-}
-
-function buildShareMessage(sale) {
-  const templates = cfg().shareTemplates;
-  const greetingTemplate = pickRandom(templates.salesGreetings);
-  const greeting = greetingTemplate
-    ? fillTemplate(greetingTemplate, templateVars({ name: sale.buyerName }))
-    : `¡Gracias, ${sale.buyerName}!`;
-  const items = sale.lineItems
-    .map((l) => `• ${l.quantity}× ${l.itemName}`)
-    .join('\n');
-
-  return [
-    greeting,
-    '',
-    cfg().labels.itemsPurchased,
-    items,
-    '',
-    pickRandom(templates.salesClosings),
-  ].join('\n');
-}
-
-async function copyShareMessage(saleId) {
-  const sale = sales.find((s) => s.id === saleId);
-  if (!sale) return;
-  await copyToClipboard(buildShareMessage(sale));
 }
 
 function renderSales(filter = '') {
   const q = filter.toLowerCase();
   const filtered = sales.filter(
     (s) =>
-      s.buyerName.toLowerCase().includes(q) ||
-      s.referenceNumber.toLowerCase().includes(q) ||
+      (s.buyerName || '').toLowerCase().includes(q) ||
+      (s.referenceNumber || '').toLowerCase().includes(q) ||
       (s.notes || '').toLowerCase().includes(q)
   );
 
@@ -1159,8 +653,8 @@ function renderSales(filter = '') {
     <article class="sale-card">
       <header>
         <div>
-          <strong>${escapeHtml(s.buyerName)}</strong>
-          <div class="meta">${fmtDate(s.soldAt)} · ${escapeHtml(s.paymentMethod)} · Ref.: ${escapeHtml(s.referenceNumber)}</div>
+          <strong>${escapeHtml(s.buyerName || 'Venta de mostrador')}</strong>
+          <div class="meta">${fmtDate(s.soldAt)} · ${escapeHtml(paymentLabel(s.paymentMethod))}${s.referenceNumber ? ` · Ref.: ${escapeHtml(s.referenceNumber)}` : ''}</div>
         </div>
         <div>
           <strong>${fmt(s.subtotal)}</strong>
@@ -1171,303 +665,20 @@ function renderSales(filter = '') {
         ${s.lineItems.map((l) => `<li>${l.quantity}× ${escapeHtml(l.itemName)} @ ${fmt(l.unitPrice)}</li>`).join('')}
       </ul>
       ${s.notes ? `<p class="meta">${escapeHtml(s.notes)}</p>` : ''}
-      <div class="sale-actions">
-        <button type="button" class="secondary" data-share="${s.id}">Copiar para redes sociales</button>
-      </div>
     </article>`
     )
     .join('');
 
-  list.querySelectorAll('[data-share]').forEach((btn) => {
-    btn.addEventListener('click', () => copyShareMessage(btn.dataset.share));
-  });
 }
 
 document.getElementById('sales-search').addEventListener('input', (e) => {
   renderSales(e.target.value);
 });
 
-// Pick-Up schedule
-let pickupConfig = {
-  contactNumber: '',
-  locations: [],
-  schedules: {},
-};
-
-function getPickupLocations() {
-  return pickupConfig.locations?.length
-    ? pickupConfig.locations
-    : cfg().pickupLocations || [];
-}
-
-function renderPickupLocationCards() {
-  const container = document.getElementById('pickup-locations');
-  const locations = getPickupLocations();
-  const hoursPlaceholder = cfg().pickup.hoursPlaceholder || 'ej. 9:00 - 17:00';
-
-  container.innerHTML = locations
-    .map(
-      (loc) => `
-    <article class="pickup-card" data-location-id="${escapeHtml(loc.id)}">
-      <label class="pickup-toggle">
-        <input type="checkbox" data-field="enabled">
-        <span class="pickup-toggle-text">Abierto para recoger este día</span>
-      </label>
-      <div class="pickup-card-body">
-        <div class="pickup-card-title">${escapeHtml(loc.name)}</div>
-        <div class="pickup-card-address">${escapeHtml(loc.address || '')}</div>
-        <label class="pickup-hours-label">Horario para recoger
-          <input type="text" data-field="hours" placeholder="${escapeHtml(hoursPlaceholder)}">
-        </label>
-      </div>
-    </article>`
-    )
-    .join('');
-
-  bindPickupCards();
-}
-
-function todayIso() {
-  const d = new Date();
-  const offset = d.getTimezoneOffset() * 60000;
-  return new Date(d.getTime() - offset).toISOString().slice(0, 10);
-}
-
-function setPickupDate(date) {
-  document.getElementById('pickup-date').value = date;
-}
-
-function fmtPickupDate(isoDate) {
-  if (!isoDate) return '';
-  const [y, m, d] = isoDate.split('-').map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString(cfg().locale, {
-    weekday: 'long',
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-  });
-}
-
-function isNoPickupMode() {
-  return document.querySelector('input[name="pickupMode"]:checked')?.value === 'none';
-}
-
-function setPickupMode(noPickup) {
-  const mode = noPickup ? 'none' : 'locations';
-  const radio = document.querySelector(`input[name="pickupMode"][value="${mode}"]`);
-  if (radio) radio.checked = true;
-  syncPickupModeUi();
-}
-
-function syncPickupModeUi() {
-  const noPickup = isNoPickupMode();
-  document.getElementById('pickup-locations-wrap').classList.toggle('hidden', noPickup);
-  document.getElementById('pickup-none-notice').classList.toggle('hidden', !noPickup);
-
-  if (noPickup) {
-    document.querySelectorAll('.pickup-card').forEach((card) => {
-      card.querySelector('[data-field="enabled"]').checked = false;
-      card.classList.remove('enabled');
-    });
-  }
-}
-
-function applyPickupSchedule(schedule) {
-  setPickupMode(Boolean(schedule?.noPickup));
-
-  document.querySelectorAll('.pickup-card').forEach((card) => {
-    const id = card.dataset.locationId;
-    const entry = schedule?.pickups?.[id] || { enabled: false, hours: '' };
-    card.querySelector('[data-field="enabled"]').checked = entry.enabled;
-    card.querySelector('[data-field="hours"]').value = entry.hours || '';
-    card.classList.toggle('enabled', entry.enabled);
-  });
-  document.getElementById('pickup-notes').value = schedule?.notes || '';
-  updatePickupPreview();
-}
-
-let pickupModeBound = false;
-
-function bindPickupCards() {
-  document.querySelectorAll('.pickup-card').forEach((card) => {
-    card.querySelector('[data-field="enabled"]').addEventListener('change', (e) => {
-      if (e.target.checked) {
-        setPickupMode(false);
-      }
-      card.classList.toggle('enabled', e.target.checked);
-      updatePickupPreview();
-    });
-    card.querySelector('[data-field="hours"]').addEventListener('input', updatePickupPreview);
-  });
-
-  if (!pickupModeBound) {
-    pickupModeBound = true;
-    document.querySelectorAll('input[name="pickupMode"]').forEach((radio) => {
-      radio.addEventListener('change', () => {
-        syncPickupModeUi();
-        updatePickupPreview();
-      });
-    });
-  }
-}
-
-async function loadPickup() {
-  setPickupDate(todayIso());
-
-  try {
-    pickupConfig = await api('/pickup');
-    if (!pickupConfig.locations?.length) {
-      pickupConfig.locations = cfg().pickupLocations || [];
-    }
-    if (!pickupConfig.contactNumber) {
-      pickupConfig.contactNumber = cfg().contactNumber || '';
-    }
-  } catch {
-    pickupConfig = {
-      contactNumber: cfg().contactNumber || '',
-      locations: cfg().pickupLocations || [],
-      schedules: {},
-    };
-  }
-
-  renderPickupLocationCards();
-  const date = document.getElementById('pickup-date').value;
-  applyPickupSchedule(pickupConfig.schedules[date]);
-}
-
-function getPickupFormState() {
-  const pickups = {};
-  document.querySelectorAll('.pickup-card').forEach((card) => {
-    const id = card.dataset.locationId;
-    pickups[id] = {
-      enabled: card.querySelector('[data-field="enabled"]').checked,
-      hours: card.querySelector('[data-field="hours"]').value.trim(),
-    };
-  });
-  return {
-    date: document.getElementById('pickup-date').value,
-    notes: document.getElementById('pickup-notes').value.trim(),
-    noPickup: isNoPickupMode(),
-    pickups,
-  };
-}
-
-function buildPickupShareMessage(state, { randomNoPickup = true } = {}) {
-  const pickup = cfg().pickup;
-  const noPickupMessages = cfg().shareTemplates.noPickupMessages || [];
-  const lines = [
-    pickup.scheduleHeader || '📍 HORARIO PARA RECOGER',
-    fmtPickupDate(state.date),
-    '',
-  ];
-
-  if (state.noPickup) {
-    lines.push(
-      randomNoPickup ? pickRandom(noPickupMessages) : noPickupMessages[0] || ''
-    );
-  } else {
-    const locations = getPickupLocations();
-    const active = locations.filter((loc) => state.pickups[loc.id]?.enabled);
-
-    if (active.length === 0) {
-      lines.push(pickRandom(noPickupMessages));
-    } else {
-      lines.push(pickup.activePointsLabel || "Puntos para recoger hoy:", '');
-      for (const loc of active) {
-        const hours = state.pickups[loc.id].hours || pickup.hoursTba || 'Horario por confirmar';
-        lines.push(`• ${loc.name}`);
-        lines.push(`  ${loc.address}`);
-        lines.push(`  🕐 ${hours}`, '');
-      }
-    }
-  }
-
-  if (state.notes) {
-    lines.push(state.notes, '');
-  }
-
-  const contact = pickupConfig.contactNumber || cfg().contactNumber;
-  if (contact) {
-    lines.push(`${pickup.contactLabel || 'Contacto:'} ${contact}`);
-  }
-  lines.push('', pickup.closingThanks || '¡Gracias!');
-
-  return lines.join('\n').replace(/\n{3,}/g, '\n\n');
-}
-
-function updatePickupPreview() {
-  const preview = document.getElementById('pickup-preview');
-  preview.textContent = buildPickupShareMessage(getPickupFormState(), { randomNoPickup: false });
-}
-
-document.getElementById('pickup-date').addEventListener('change', (e) => {
-  const schedule = pickupConfig?.schedules?.[e.target.value];
-  applyPickupSchedule(schedule);
-});
-
-document.getElementById('pickup-notes').addEventListener('input', updatePickupPreview);
-
-document.getElementById('btn-save-pickup').addEventListener('click', async () => {
-  const state = getPickupFormState();
-  if (!state.date) {
-    toast('Elige una fecha', true);
-    return;
-  }
-
-  if (!state.noPickup) {
-    for (const loc of getPickupLocations()) {
-      const entry = state.pickups[loc.id];
-      if (entry?.enabled && !entry.hours) {
-        toast(`Define el horario de ${loc.name}`, true);
-        return;
-      }
-    }
-  }
-
-  try {
-    await api('/pickup/schedule/' + state.date, {
-      method: 'PUT',
-      body: JSON.stringify({
-        noPickup: state.noPickup,
-        pickups: state.pickups,
-        notes: state.notes,
-      }),
-    });
-    pickupConfig = await api('/pickup');
-    toast('Horario guardado');
-    updatePickupPreview();
-  } catch (err) {
-    toast(err.message || 'No se pudo guardar — reinicia el servidor (npm start)', true);
-  }
-});
-
-document.getElementById('btn-copy-pickup').addEventListener('click', () => {
-  const state = getPickupFormState();
-
-  if (!state.noPickup) {
-    const hasEnabled = Object.values(state.pickups).some((p) => p.enabled);
-    if (!hasEnabled) {
-      toast('Selecciona puntos de entrega o elige “Sin entregas en esta fecha”', true);
-      return;
-    }
-    for (const loc of getPickupLocations()) {
-      const entry = state.pickups[loc.id];
-      if (entry?.enabled && !entry.hours) {
-        toast(`Define el horario de ${loc.name}`, true);
-        return;
-      }
-    }
-  }
-
-  copyToClipboard(buildPickupShareMessage(state, { randomNoPickup: true }));
-});
-
 // Boot
 (async () => {
   try {
     await loadShopConfig();
-    setPickupDate(todayIso());
-    updatePickupPreview();
     await loadDashboard();
   } catch (err) {
     toast(err.message || 'No se pudo cargar la configuración de la tienda', true);

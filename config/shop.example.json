@@ -8,7 +8,6 @@
     "locale": "es-MX",
     "code": "MXN"
   },
-  "contactNumber": "(000) 000-0000",
   "defaultLowStockThreshold": 5,
   "defaultPaymentMethod": "cash",
   "paymentMethods": [
@@ -19,29 +18,11 @@
     { "value": "other", "label": "Otro" }
   ],
   "paymentReferencePlaceholder": "Referencia o folio",
-  "estimatePaymentInfo": "Formas de pago: efectivo, tarjeta o transferencia.\nSi pagas en efectivo, por favor trae el monto exacto.",
-  "pickupLocations": [
-    {
-      "id": "tienda-principal",
-      "name": "Tienda principal",
-      "address": "Calle y número de la tienda"
-    }
-  ],
-  "pickup": {
-    "hoursPlaceholder": "ej. 10:00 - 16:00",
-    "notesPlaceholder": "Por favor avísanos antes de venir",
-    "scheduleHeader": "📍 HORARIO PARA RECOGER",
-    "activePointsLabel": "Puntos para recoger hoy:",
-    "hoursTba": "Horario por confirmar",
-    "closingThanks": "¡Gracias!",
-    "contactLabel": "Contacto:"
-  },
   "labels": {
     "wholesalePrice": "Costo",
     "retailPrice": "Precio de venta",
     "categoryPlaceholder": "bebidas, botanas, lácteos…",
-    "defaultCategory": "Otros",
-    "itemsPurchased": "Productos comprados:"
+    "defaultCategory": "Otros"
   },
   "backupFilePrefix": "abarrotes-respaldo",
   "sampleCsv": "name,sku,quantity,wholesale,srp,category,low_stock\nRefresco cola 600 ml,REF-600,24,11.50,16.00,bebidas,6\nGalletas surtidas,GAL-001,18,9.00,14.50,botanas,5"

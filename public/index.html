@@ -15,7 +15,6 @@
       <button class="nav-btn" data-view="import">Importar CSV</button>
       <button class="nav-btn" data-view="sale">Nueva venta</button>
       <button class="nav-btn" data-view="sales">Historial de ventas</button>
-      <button class="nav-btn" data-view="pickup">Para recoger</button>
     </nav>
   </header>
 
@@ -37,7 +36,7 @@
       </div>
       <div class="panel" style="margin-top:1rem">
         <h3>Respaldo de datos</h3>
-        <p class="hint">Descarga todos los datos en JSON (inventario, ventas, cotizaciones, entregas). Úsalo como respaldo o para pasar los datos a otra computadora.</p>
+        <p class="hint">Descarga todos los datos en JSON (inventario, ventas e importaciones). Úsalo como respaldo o para pasar los datos a otra computadora.</p>
         <div class="toolbar toolbar-actions-only" style="margin:0">
           <a href="/api/export/backup.json" class="primary" download>Descargar respaldo</a>
           <button type="button" id="btn-restore-backup" class="secondary">Restaurar respaldo</button>
@@ -51,7 +50,6 @@
         <h2>Inventario</h2>
         <div class="toolbar-actions">
           <button id="btn-add-item" class="primary">+ Agregar producto</button>
-          <button id="btn-copy-inventory" class="secondary">Copiar para redes sociales</button>
           <a href="/api/export/inventory.csv" class="secondary" download>Exportar CSV</a>
         </div>
       </div>
@@ -89,54 +87,19 @@
     </section>
 
     <section id="view-sale" class="view">
-      <h2>Cotización</h2>
-      <p class="hint">Arma una cotización con los productos que pidió el cliente. Revísala y cópiala para enviársela.</p>
-
-      <div class="line-row sale-form-row estimate-customer-row">
-        <div class="line-cell line-cell-span-all">
-          <span class="line-label">Nombre del cliente</span>
-          <div class="line-control">
-            <input type="text" id="estimate-customer-name" class="line-input" placeholder="Opcional">
-          </div>
-        </div>
-      </div>
-
-      <div id="estimate-lines"></div>
-      <button type="button" id="btn-add-estimate-line" class="secondary">+ Agregar producto a la cotización</button>
-      <div id="estimate-stock-alerts" class="estimate-stock-alerts hidden"></div>
-
-      <div class="panel estimate-panel">
-        <div class="toolbar" style="margin:0 0 .75rem">
-          <h3 style="margin:0">Vista previa</h3>
-          <div class="toolbar-actions">
-            <button type="button" id="btn-save-estimate" class="secondary">Guardar cotización</button>
-            <button type="button" id="btn-copy-estimate" class="secondary">Copiar cotización</button>
-          </div>
-        </div>
-        <pre id="estimate-preview" class="share-preview"></pre>
-      </div>
-
-      <div class="panel">
-        <h3>Cotizaciones recientes (últimas 5)</h3>
-        <p class="hint">Las cotizaciones guardadas se pueden convertir en venta cuando el cliente esté listo.</p>
-        <div id="estimate-history" class="estimate-history"></div>
-      </div>
-
-      <hr class="section-divider" id="record-sale-section">
-
-      <h2>Registrar venta</h2>
+      <h2>Nueva venta</h2>
       <form id="sale-form">
         <div class="line-row sale-form-row">
           <div class="line-cell">
-            <span class="line-label">Nombre del cliente</span>
+            <span class="line-label">Cliente</span>
             <div class="line-control">
-              <input name="buyerName" class="line-input" required>
+              <input name="buyerName" class="line-input" placeholder="Opcional">
             </div>
           </div>
           <div class="line-cell line-cell-span-ref">
-            <span class="line-label">No. de referencia</span>
+            <span class="line-label">Referencia (opcional)</span>
             <div class="line-control">
-              <input name="referenceNumber" class="line-input" id="payment-ref-input" required>
+              <input name="referenceNumber" class="line-input" id="payment-ref-input">
             </div>
           </div>
           <div class="line-cell">
@@ -181,50 +144,6 @@
       <div id="sales-list" class="sales-list"></div>
     </section>
 
-    <section id="view-pickup" class="view">
-      <h2>Horario para recoger</h2>
-      <p class="hint">Define los puntos y horarios para recoger pedidos del día y copia el mensaje para tus redes.</p>
-
-      <label class="pickup-date-label">Fecha
-        <input type="date" name="date" id="pickup-date" required>
-      </label>
-
-      <fieldset class="pickup-mode" id="pickup-mode">
-        <legend>Horario de este día</legend>
-        <label class="pickup-mode-option">
-          <input type="radio" name="pickupMode" value="locations" checked>
-          <span>Entrega en los puntos seleccionados</span>
-        </label>
-        <label class="pickup-mode-option">
-          <input type="radio" name="pickupMode" value="none">
-          <span>Sin entregas en esta fecha</span>
-        </label>
-      </fieldset>
-
-      <div id="pickup-locations-wrap">
-        <h3 class="pickup-section-title">Puntos de entrega de este día</h3>
-        <p class="hint">Marca cada punto que estará abierto y escribe el horario en que los clientes pueden recoger.</p>
-        <div id="pickup-locations" class="pickup-locations"></div>
-      </div>
-
-      <div id="pickup-none-notice" class="pickup-none-notice hidden">
-        <p>Se generará un mensaje aleatorio de “hoy no hay entregas” para tus redes. Publicaremos el horario cuando esté disponible.</p>
-      </div>
-
-      <label class="pickup-notes-label">Notas <span class="hint">(opcional)</span>
-        <input name="notes" id="pickup-notes">
-      </label>
-
-      <div class="toolbar toolbar-actions-only pickup-actions">
-        <button type="button" id="btn-save-pickup" class="primary">Guardar horario</button>
-        <button type="button" id="btn-copy-pickup" class="secondary">Copiar para redes sociales</button>
-      </div>
-
-      <div class="panel">
-        <h3>Vista previa</h3>
-        <pre id="pickup-preview" class="share-preview"></pre>
-      </div>
-    </section>
   </main>
 
   <footer>

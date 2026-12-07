@@ -1,136 +1,47 @@
-# Nest POS
+# Abarrotes POS
 
-> Open-source inventory and point-of-sale for small shops — Node.js, JSON storage, no database.
+Sistema de inventario y punto de venta para una tienda de abarrotes. Corre con Node.js, guarda todo en archivos JSON dentro de `data/` y no necesita base de datos ni internet.
 
-Track stock, record sales, build buyer estimates, schedule pick-ups, and export data — all in a single app.
+Basado en [Nest POS](https://github.com/parrotplaylabs/nest-pos) de Parrot Playlabs (licencia MIT, ver `LICENSE`).
 
-No database required. Configure your shop via environment variables or `config/shop.json`.
+## Qué hace
 
-## Demo
+- **Inventario:** productos con código, categoría, costo, precio de venta, margen y aviso de existencia baja.
+- **Nueva venta:** varios productos por venta, precio editable, método de pago. El cliente y la referencia son opcionales.
+- **Historial de ventas:** búsqueda por cliente, referencia o notas, con la ganancia de cada venta.
+- **Resumen:** productos, unidades, valor del inventario (a costo y a precio de venta), ventas, ingresos, ganancia y alertas de inventario bajo.
+- **Importar CSV:** carga o reabastece productos en bloque (suma cantidad a los existentes).
+- **Exportar y respaldar:** CSV de inventario y ventas para Excel, y respaldo completo en JSON con opción de restaurar.
 
-[Watch the video demo](https://drive.proton.me/urls/1NPPDNZV5R#6LrI5Sg6q1sB)
+## Cómo correrlo (Windows)
 
-## Features
-
-- Inventory with SKU, categories, wholesale/SRP, low-stock alerts
-- CSV import / restock (upsert by SKU or name)
-- Buyer estimates with social-media copy
-- Sales log with profit tracking
-- Pick-up schedule builder with shareable messages
-- CSV and JSON backup export / restore
-- Mobile-friendly UI
-- Optional HTTP Basic Auth for hosted deployments
-
-## Quick start
-
-```bash
-cd nest-pos
-npm install
-cp .env.example .env          # optional — edit shop settings
-cp config/shop.example.json config/shop.json   # optional — richer config
-npm start
+```
+npm.cmd install
+npm.cmd start
 ```
 
-Open [http://localhost:3848](http://localhost:3848).
+Abre http://localhost:3848 en el navegador. Si PowerShell bloquea `npm`, usa `npm.cmd` como arriba.
 
-Or use Make:
+## Configuración de la tienda
 
-```bash
-make start
-make stop
-make restart
-make status
-```
+Copia `config/shop.example.json` a `config/shop.json` (ese archivo no se sube a Git) y cambia el nombre de la tienda, los métodos de pago, la moneda, etc. También puedes usar variables de entorno; ver `.env.example`.
 
-## Configuration
+## Datos
 
-Settings are loaded in this order (later wins):
+Todo vive en `data/` como JSON. Esa carpeta no se sube a Git porque contiene las ventas reales.
 
-1. `config/defaults.json` — built-in defaults
-2. `config/shop.json` — your shop file (copy from `config/shop.example.json`)
-3. Environment variables
+| Archivo | Contenido |
+| --- | --- |
+| `items.json` | Inventario |
+| `sales.json` | Ventas |
+| `restocks.json` | Bitácora de importaciones CSV |
 
-### Environment variables
+Haz respaldos seguido desde **Resumen → Descargar respaldo**.
 
+## CSV de importación
 
-| Variable                                | Description                                            |
-| --------------------------------------- | ------------------------------------------------------ |
-| `SHOP_NAME`                             | App title and header                                   |
-| `SHOP_TAGLINE`                          | Browser title suffix                                   |
-| `COUNTRY`                               | Shop country code (metadata)                           |
-| `LOCALE`                                | Date/number locale (e.g. `en-US`, `en-PH`)             |
-| `CURRENCY_SYMBOL`                       | Display symbol (e.g. `$`, `₱`, `€`)                    |
-| `CURRENCY_LOCALE`                       | Number formatting locale                               |
-| `CURRENCY_CODE`                         | ISO currency code                                      |
-| `CONTACT_NUMBER`                        | Shown in estimates, inventory shares, pick-up messages |
-| `DEFAULT_LOW_STOCK`                     | Default low-stock alert threshold                      |
-| `DEFAULT_PAYMENT_METHOD`                | Default sale payment method value                      |
-| `PAYMENT_METHODS`                       | JSON array of `{ "value", "label" }`                   |
-| `PAYMENT_REF_PLACEHOLDER`               | Sale form reference field placeholder                  |
-| `ESTIMATE_PAYMENT_INFO`                 | Text block in estimate messages                        |
-| `PICKUP_LOCATIONS`                      | JSON array of `{ "id", "name", "address" }`            |
-| `PICKUP_HOURS_PLACEHOLDER`              | Hours input placeholder                                |
-| `PICKUP_NOTES_PLACEHOLDER`              | Pick-up notes placeholder                              |
-| `SHOP_CONFIG_FILE`                      | Path to JSON config file                               |
-| `SHARE_TEMPLATES_FILE`                  | Path to share-message overrides                        |
-| `BACKUP_FILE_PREFIX`                    | Downloaded backup filename prefix                      |
-| `HTTP_AUTH_USER` / `HTTP_AUTH_PASSWORD` | Optional Basic Auth                                    |
-| `DATA_DIR`                              | Data folder path (default: `./data`)                   |
-| `PORT`                                  | Server port (default: `3848`)                          |
+Columna obligatoria: `name`. Opcionales: `quantity`, `wholesale` (costo), `srp` (precio de venta), `sku`, `category`, `low_stock`. Los encabezados se escriben en inglés porque así los lee el sistema. Los productos se buscan primero por `sku` y luego por nombre, y a los que ya existen se les suma la cantidad.
 
+## Licencia
 
-### Config file
-
-Copy `config/shop.example.json` to `config/shop.json` and edit. Share message templates live in `config/defaults.json` under `shareTemplates` and can be overridden in your shop file.
-
-Template strings support placeholders:
-
-- `{contact}` — contact number
-- `{name}` — customer/buyer name (sales greetings, named estimates)
-
-### Pick-up locations
-
-Define locations in config or env. The Pick-Up tab renders them dynamically from `/api/config` and `/api/pickup`. Schedules are stored in `data/pickup.json`.
-
-## Data
-
-All data lives in `data/` as JSON:
-
-
-| File             | Contents               |
-| ---------------- | ---------------------- |
-| `items.json`     | Inventory              |
-| `sales.json`     | Sales history          |
-| `estimates.json` | Last 5 saved estimates |
-| `restocks.json`  | CSV import log         |
-| `pickup.json`    | Pick-up schedules      |
-
-
-## Export & backup
-
-- **Dashboard → Export** — CSV downloads for Excel / Google Sheets
-- **Dashboard → Data backup** — downloads all JSON (`items`, `sales`, `estimates`, `restocks`, `pickup`) in one file
-
-To back up: download **Data backup**, then copy each section into `data/*.json`, or use **Restore from backup** on another machine / Railway to load the file directly.
-
-## CSV import
-
-Required column: `name`. Optional: `quantity`, `wholesale`, `srp`, `sku`, `category`, `low_stock`.
-
-Items match on **SKU first**, then **name** (case-insensitive). Existing items get quantity added.
-
-## Deployment
-
-Host on [Railway](https://railway.com/?referralCode=iNLSQG) with persistent volumes and HTTP auth. See [DEPLOY.md](DEPLOY.md) for the full setup guide.
-
-## Consulting and Customization
-
-Need custom workflows, features, or integrations?
-
-Contact us at:
-
-**[parrotplaylabs@protonmail.com](mailto:parrotplaylabs@protonmail.com)**
-
-## License
-
-MIT — see [LICENSE](LICENSE).
+MIT, ver [LICENSE](LICENSE).

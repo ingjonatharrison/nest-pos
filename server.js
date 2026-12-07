@@ -2,35 +2,14 @@ const express = require('express');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const { shopConfig, getPublicConfig, getDefaultPickupData } = require('./config');
+const { shopConfig, getPublicConfig } = require('./config');
 
 const app = express();
 const PORT = process.env.PORT || 3848;
 const LOW_STOCK_DEFAULT = shopConfig.defaultLowStockThreshold;
 const DEFAULT_PAYMENT_METHOD = shopConfig.defaultPaymentMethod;
-const IS_RAILWAY = Boolean(process.env.RAILWAY_ENVIRONMENT);
 
-function resolveDataDir() {
-  if (IS_RAILWAY) {
-    const volumeMount = process.env.RAILWAY_VOLUME_MOUNT_PATH;
-    if (!volumeMount) {
-      console.error(
-        'Railway volume not linked. Attach a volume to this service at mount path /app/data, then redeploy.'
-      );
-      console.error('Without a volume, data is stored on ephemeral disk and is lost on every redeploy.');
-      process.exit(1);
-    }
-    if (process.env.DATA_DIR && process.env.DATA_DIR !== volumeMount) {
-      console.warn(
-        `Ignoring DATA_DIR=${process.env.DATA_DIR} on Railway; using volume at ${volumeMount}`
-      );
-    }
-    return volumeMount;
-  }
-  return process.env.DATA_DIR || path.join(__dirname, 'data');
-}
-
-const DATA_DIR = resolveDataDir();
+const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 
 if (!fs.existsSync(DATA_DIR)) {
   fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -40,19 +19,11 @@ try {
   fs.accessSync(DATA_DIR, fs.constants.R_OK | fs.constants.W_OK);
 } catch {
   console.error(`Data directory is not readable/writable: ${DATA_DIR}`);
-  if (IS_RAILWAY) {
-    console.error('Try setting RAILWAY_RUN_UID=0 on the service, then redeploy.');
-  }
   process.exit(1);
 }
 const HTTP_AUTH_USER = process.env.HTTP_AUTH_USER || '';
 const HTTP_AUTH_PASSWORD = process.env.HTTP_AUTH_PASSWORD || '';
 const HTTP_AUTH_ENABLED = Boolean(HTTP_AUTH_USER && HTTP_AUTH_PASSWORD);
-
-if (IS_RAILWAY && !HTTP_AUTH_ENABLED) {
-  console.error('On Railway, set HTTP_AUTH_USER and HTTP_AUTH_PASSWORD environment variables.');
-  process.exit(1);
-}
 
 function safeEqual(a, b) {
   if (typeof a !== 'string' || typeof b !== 'string') return false;
@@ -114,17 +85,6 @@ function readJsonObject(filename, defaultValue) {
   const raw = fs.readFileSync(filePath, 'utf8').trim();
   if (!raw) return defaultValue;
   return JSON.parse(raw);
-}
-
-function readPickup() {
-  const data = readJsonObject('pickup.json', getDefaultPickupData());
-  if (!data.contactNumber) data.contactNumber = shopConfig.contactNumber;
-  if (!data.locations?.length) data.locations = shopConfig.pickupLocations;
-  return data;
-}
-
-function writePickup(data) {
-  writeJson('pickup.json', data);
 }
 
 function normalizeName(name) {
@@ -369,12 +329,6 @@ app.post('/api/sales', (req, res) => {
     lineItems,
   } = req.body;
 
-  if (!buyerName || !String(buyerName).trim()) {
-    return res.status(400).json({ error: 'El nombre del cliente es obligatorio' });
-  }
-  if (!referenceNumber || !String(referenceNumber).trim()) {
-    return res.status(400).json({ error: 'El número de referencia es obligatorio' });
-  }
   if (!Array.isArray(lineItems) || lineItems.length === 0) {
     return res.status(400).json({ error: 'Se requiere al menos un producto' });
   }
@@ -425,8 +379,8 @@ app.post('/api/sales', (req, res) => {
 
   const sale = {
     id: crypto.randomUUID(),
-    buyerName: String(buyerName).trim(),
-    referenceNumber: String(referenceNumber).trim(),
+    buyerName: String(buyerName || '').trim(),
+    referenceNumber: String(referenceNumber || '').trim(),
     paymentMethod: paymentMethod || DEFAULT_PAYMENT_METHOD,
     notes: notes || '',
     lineItems: resolvedLines,
@@ -455,8 +409,6 @@ app.get('/api/health', (_req, res) => {
   res.json({
     ok: true,
     dataDir: DATA_DIR,
-    railway: IS_RAILWAY,
-    volumeMount: process.env.RAILWAY_VOLUME_MOUNT_PATH || null,
     dataFiles: files,
     itemCount: readJson('items.json').length,
     saleCount: readJson('sales.json').length,
@@ -548,9 +500,7 @@ app.get('/api/export/sales.csv', (_req, res) => {
 const BACKUP_FILES = [
   'items.json',
   'sales.json',
-  'estimates.json',
   'restocks.json',
-  'pickup.json',
 ];
 
 app.get('/api/export/backup.json', (_req, res) => {
@@ -558,9 +508,7 @@ app.get('/api/export/backup.json', (_req, res) => {
   const files = {
     'items.json': readJson('items.json'),
     'sales.json': readJson('sales.json'),
-    'estimates.json': readJson('estimates.json'),
     'restocks.json': readJson('restocks.json'),
-    'pickup.json': readPickup(),
   };
   const backup = {
     exportedAt: new Date().toISOString(),
@@ -584,11 +532,8 @@ app.post('/api/import/backup', (req, res) => {
   const restored = [];
   for (const name of BACKUP_FILES) {
     if (files[name] === undefined) continue;
-    if (!Array.isArray(files[name]) && name !== 'pickup.json') {
+    if (!Array.isArray(files[name])) {
       return res.status(400).json({ error: `${name} debe ser un arreglo JSON` });
-    }
-    if (name === 'pickup.json' && (typeof files[name] !== 'object' || Array.isArray(files[name]))) {
-      return res.status(400).json({ error: 'pickup.json debe ser un objeto JSON' });
     }
     writeJson(name, files[name]);
     restored.push(name);
@@ -601,144 +546,15 @@ app.post('/api/import/backup', (req, res) => {
   res.json({ ok: true, restored });
 });
 
-// --- Pickup schedule ---
-
-app.get('/api/pickup', (_req, res) => {
-  res.json(readPickup());
-});
-
-app.put('/api/pickup/schedule/:date', (req, res) => {
-  const date = req.params.date;
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-    return res.status(400).json({ error: 'La fecha debe tener el formato AAAA-MM-DD' });
-  }
-
-  const { pickups, notes, noPickup } = req.body;
-  if (!pickups || typeof pickups !== 'object') {
-    return res.status(400).json({ error: 'Se requiere el objeto pickups' });
-  }
-
-  const isNoPickup = Boolean(noPickup);
-
-  const data = readPickup();
-  const locationIds = new Set(data.locations.map((l) => l.id));
-  const cleaned = {};
-
-  for (const [id, entry] of Object.entries(pickups)) {
-    if (!locationIds.has(id)) continue;
-    cleaned[id] = {
-      enabled: Boolean(entry.enabled),
-      hours: String(entry.hours || '').trim(),
-    };
-  }
-
-  for (const loc of data.locations) {
-    if (!cleaned[loc.id]) {
-      cleaned[loc.id] = { enabled: false, hours: '' };
-    }
-  }
-
-  data.schedules[date] = {
-    noPickup: isNoPickup,
-    pickups: cleaned,
-    notes: notes ? String(notes).trim() : '',
-    updatedAt: new Date().toISOString(),
-  };
-  writePickup(data);
-
-  res.json(data.schedules[date]);
-});
-
-// --- Saved estimates (last 5) ---
-
-app.get('/api/estimates', (_req, res) => {
-  const estimates = readJson('estimates.json');
-  estimates.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
-  res.json(estimates.slice(0, 5));
-});
-
-app.post('/api/estimates', (req, res) => {
-  const { customerName, lineItems } = req.body;
-
-  if (!Array.isArray(lineItems) || lineItems.length === 0) {
-    return res.status(400).json({ error: 'Se requiere al menos un producto' });
-  }
-
-  const items = readJson('items.json');
-  const itemMap = new Map(items.map((i) => [i.id, i]));
-  const resolved = [];
-
-  for (const line of lineItems) {
-    const qty = Number(line.quantity);
-    if (!qty || qty <= 0) continue;
-
-    if (line.itemId === 'custom') {
-      const name = String(line.customName || '').trim();
-      if (!name) continue;
-      const unitPrice = Number(line.unitPrice) || 0;
-      resolved.push({
-        itemId: 'custom',
-        itemName: name,
-        customName: name,
-        quantity: qty,
-        unitPrice,
-        lineTotal: unitPrice * qty,
-      });
-      continue;
-    }
-
-    const item = itemMap.get(line.itemId);
-    if (!item) continue;
-
-    const unitPrice = line.unitPrice != null ? Number(line.unitPrice) : (item.srp ?? 0);
-    resolved.push({
-      itemId: item.id,
-      itemName: item.name,
-      quantity: qty,
-      unitPrice,
-      lineTotal: unitPrice * qty,
-    });
-  }
-
-  if (resolved.length === 0) {
-    return res.status(400).json({ error: 'No hay productos válidos para guardar' });
-  }
-
-  const subtotal = resolved.reduce((s, l) => s + l.lineTotal, 0);
-  const estimate = {
-    id: crypto.randomUUID(),
-    customerName: customerName ? String(customerName).trim() : '',
-    lineItems: resolved,
-    subtotal,
-    createdAt: new Date().toISOString(),
-  };
-
-  const estimates = readJson('estimates.json');
-  estimates.unshift(estimate);
-  writeJson('estimates.json', estimates.slice(0, 5));
-
-  res.status(201).json(estimate);
-});
-
 const server = app.listen(PORT, () => {
   console.log(`${shopConfig.shopName} running on port ${PORT}`);
   console.log(`Data folder: ${DATA_DIR}`);
-  if (IS_RAILWAY) {
-    console.log(`Railway volume: ${process.env.RAILWAY_VOLUME_MOUNT_PATH}`);
-    try {
-      console.log(`Data files: ${fs.readdirSync(DATA_DIR).join(', ') || '(empty)'}`);
-    } catch {
-      console.log('Data files: (unreadable)');
-    }
-  }
 });
 
 server.on('error', (err) => {
   if (err.code === 'EADDRINUSE') {
-    console.error(`Port ${PORT} is already in use. Either stop the other process or run:`);
-    console.error(`  PORT=3848 npm start`);
-    console.error(`To find and stop what's using ${PORT}:`);
-    console.error(`  lsof -i :${PORT}`);
+    console.error(`El puerto ${PORT} ya está en uso. Cierra la otra ventana donde corre el sistema,`);
+    console.error('o usa otro puerto (en CMD: set PORT=3849 && npm.cmd start).');
     process.exit(1);
   }
   throw err;

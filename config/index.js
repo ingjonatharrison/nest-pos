@@ -66,14 +66,12 @@ function buildConfig() {
   config.shopTagline = env('SHOP_TAGLINE', config.shopTagline);
   config.country = env('COUNTRY', config.country);
   config.locale = env('LOCALE', config.locale);
-  config.contactNumber = env('CONTACT_NUMBER', config.contactNumber);
   config.defaultLowStockThreshold = envInt('DEFAULT_LOW_STOCK', config.defaultLowStockThreshold);
   config.defaultPaymentMethod = env('DEFAULT_PAYMENT_METHOD', config.defaultPaymentMethod);
   config.paymentReferencePlaceholder = env(
     'PAYMENT_REF_PLACEHOLDER',
     config.paymentReferencePlaceholder
   );
-  config.estimatePaymentInfo = env('ESTIMATE_PAYMENT_INFO', config.estimatePaymentInfo);
   config.backupFilePrefix = env('BACKUP_FILE_PREFIX', config.backupFilePrefix);
   config.sampleCsv = env('SAMPLE_CSV', config.sampleCsv);
 
@@ -84,22 +82,6 @@ function buildConfig() {
   };
 
   config.paymentMethods = envJson('PAYMENT_METHODS', config.paymentMethods);
-  config.pickupLocations = envJson('PICKUP_LOCATIONS', config.pickupLocations);
-
-  if (process.env.PICKUP_HOURS_PLACEHOLDER) {
-    config.pickup.hoursPlaceholder = process.env.PICKUP_HOURS_PLACEHOLDER;
-  }
-  if (process.env.PICKUP_NOTES_PLACEHOLDER) {
-    config.pickup.notesPlaceholder = process.env.PICKUP_NOTES_PLACEHOLDER;
-  }
-
-  const shareFile = env('SHARE_TEMPLATES_FILE', '');
-  if (shareFile) {
-    const shareOverride = loadOptionalJson(shareFile);
-    if (shareOverride) {
-      config.shareTemplates = deepMerge(config.shareTemplates, shareOverride);
-    }
-  }
 
   return config;
 }
@@ -113,30 +95,16 @@ function getPublicConfig() {
     country: shopConfig.country,
     locale: shopConfig.locale,
     currency: shopConfig.currency,
-    contactNumber: shopConfig.contactNumber,
     defaultLowStockThreshold: shopConfig.defaultLowStockThreshold,
     defaultPaymentMethod: shopConfig.defaultPaymentMethod,
     paymentMethods: shopConfig.paymentMethods,
     paymentReferencePlaceholder: shopConfig.paymentReferencePlaceholder,
-    estimatePaymentInfo: shopConfig.estimatePaymentInfo,
-    pickupLocations: shopConfig.pickupLocations,
-    pickup: shopConfig.pickup,
     labels: shopConfig.labels,
     sampleCsv: shopConfig.sampleCsv,
-    shareTemplates: shopConfig.shareTemplates,
-  };
-}
-
-function getDefaultPickupData() {
-  return {
-    contactNumber: shopConfig.contactNumber,
-    locations: shopConfig.pickupLocations,
-    schedules: {},
   };
 }
 
 module.exports = {
   shopConfig,
   getPublicConfig,
-  getDefaultPickupData,
 };

@@ -8,7 +8,6 @@
     "locale": "es-MX",
     "code": "MXN"
   },
-  "contactNumber": "(000) 000-0000",
   "defaultLowStockThreshold": 5,
   "defaultPaymentMethod": "cash",
   "paymentMethods": [
@@ -19,78 +18,12 @@
     { "value": "other", "label": "Otro" }
   ],
   "paymentReferencePlaceholder": "Referencia o folio",
-  "estimatePaymentInfo": "Formas de pago: efectivo, tarjeta o transferencia.\nSi pagas en efectivo, por favor trae el monto exacto.",
-  "pickupLocations": [
-    {
-      "id": "tienda-principal",
-      "name": "Tienda principal",
-      "address": "Calle y número de la tienda"
-    }
-  ],
-  "pickup": {
-    "hoursPlaceholder": "ej. 9:00 - 17:00",
-    "notesPlaceholder": "Notas opcionales para los clientes",
-    "scheduleHeader": "📍 HORARIO PARA RECOGER",
-    "activePointsLabel": "Puntos para recoger hoy:",
-    "hoursTba": "Horario por confirmar",
-    "closingThanks": "¡Gracias!",
-    "contactLabel": "Contacto:"
-  },
   "labels": {
     "wholesalePrice": "Costo",
     "retailPrice": "Precio de venta",
     "categoryPlaceholder": "bebidas, botanas, lácteos…",
-    "defaultCategory": "Otros",
-    "itemsPurchased": "Productos comprados:"
+    "defaultCategory": "Otros"
   },
   "backupFilePrefix": "abarrotes-respaldo",
-  "sampleCsv": "name,sku,quantity,wholesale,srp,category,low_stock\nRefresco cola 600 ml,REF-600,24,11.50,16.00,bebidas,6\nGalletas surtidas,GAL-001,18,9.00,14.50,botanas,5\nLeche entera 1 L,LEC-001,12,22.00,28.00,lacteos,4",
-  "shareTemplates": {
-    "inventoryIntros": [
-      "¡Hola! Esto es lo que tenemos disponible ahorita 🛍️",
-      "Productos disponibles — ¡escríbenos para pedir! ✨",
-      "¡Actualización de existencias! ¿Te interesa? Mándanos mensaje 😊",
-      "Mira lo que hay hoy en la tienda 👇"
-    ],
-    "inventoryClosings": [
-      "Escríbenos al {contact} para hacer tu pedido. ¡Gracias! 🙏",
-      "Contáctanos al {contact} para apartar el tuyo.",
-      "¿Quieres pedir? Escríbenos al {contact}, con gusto te ayudamos ✨",
-      "Haz tu pedido por mensaje al {contact}. ¡Te confirmamos disponibilidad enseguida! 😊"
-    ],
-    "estimateIntros": [
-      "¡Hola! Aquí está tu cotización:",
-      "¡Hola! Cotización de tu pedido:",
-      "¡Hola! Cotización de precios según lo que pediste:"
-    ],
-    "estimateIntrosNamed": [
-      "¡Hola {name}! Aquí está tu cotización:",
-      "¡Hola {name}! Cotización de tu pedido:",
-      "¡Hola {name}! Cotización de precios según lo que pediste:"
-    ],
-    "estimateClosings": [
-      "Escríbenos al {contact} para confirmar tu pedido. ¡Gracias! 🙏",
-      "Contáctanos al {contact} para continuar.",
-      "Responde para confirmar — {contact}. ¡Con gusto te ayudamos! ✨"
-    ],
-    "salesGreetings": [
-      "¡Gracias, {name}! 🙏",
-      "Un saludo a {name} — ¡gracias por tu compra! 🎉",
-      "¡Muchas gracias, {name}! 🙌",
-      "¡Gracias {name}! Tu compra significa mucho para nosotros 💫"
-    ],
-    "salesClosings": [
-      "Gracias por tu apoyo — ¡disfruta tu compra! ✨",
-      "¡Te lo agradecemos! Vuelve cuando quieras 🎁",
-      "¡Gracias por elegirnos! Tu apoyo mantiene a flote la tienda ✨",
-      "¡Disfruta tu pedido! Nos vemos en el próximo surtido 🚀"
-    ],
-    "noPickupMessages": [
-      "Aún no hay entregas programadas para esta fecha. Publicaremos el horario en cuanto se confirme.",
-      "El horario para recoger en esta fecha todavía no está definido. Vuelve a revisar más tarde.",
-      "Hoy no hay entregas. Compartiremos el horario aquí cuando esté disponible.",
-      "El horario para recoger en esta fecha llegará pronto. ¡Gracias por tu paciencia!"
-    ],
-    "copiedToast": "Copiado — pégalo en tu página"
-  }
+  "sampleCsv": "name,sku,quantity,wholesale,srp,category,low_stock\nRefresco cola 600 ml,REF-600,24,11.50,16.00,bebidas,6\nGalletas surtidas,GAL-001,18,9.00,14.50,botanas,5\nLeche entera 1 L,LEC-001,12,22.00,28.00,lacteos,4"
 }

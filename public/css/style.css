@@ -54,7 +54,8 @@ nav { display: flex; flex-wrap: wrap; gap: .5rem; }
   font-size: .875rem;
 }
 
-.nav-btn.active, .nav-btn:hover {
+.nav-btn.active,
+.nav-btn:hover {
   background: var(--accent);
   color: #fff;
   border-color: var(--accent);
@@ -196,7 +197,8 @@ table {
   border-radius: var(--radius);
 }
 
-th, td {
+th,
+td {
   padding: .6rem .75rem;
   text-align: left;
   border-bottom: 1px solid var(--border);
@@ -288,7 +290,8 @@ textarea {
 
 .form-grid label.full { grid-column: 1 / -1; }
 
-input, select {
+input,
+select {
   padding: .5rem .65rem;
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -337,46 +340,6 @@ input, select {
   padding: .5rem .65rem;
 }
 
-.estimate-customer-row {
-  margin-bottom: 1rem;
-}
-
-.estimate-history {
-  display: flex;
-  flex-direction: column;
-  gap: .75rem;
-}
-
-.estimate-history-card {
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: .85rem 1rem;
-  background: var(--bg);
-}
-
-.estimate-history-card header {
-  display: flex;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 0;
-  border: none;
-  background: none;
-  margin-bottom: .35rem;
-}
-
-.estimate-history-card ul {
-  margin: .35rem 0;
-  padding-left: 1.15rem;
-  font-size: .875rem;
-}
-
-.estimate-history-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: .5rem;
-  margin-top: .65rem;
-}
-
 .sale-form-notes {
   margin-bottom: 0;
 }
@@ -385,19 +348,6 @@ input, select {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.estimate-line,
-.line-row.estimate-line {
-  display: grid;
-  grid-template-columns: minmax(200px, 2.2fr) 88px 108px 76px;
-  gap: .5rem;
-  align-items: start;
-  margin-bottom: .5rem;
-  padding: .75rem;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
 }
 
 .line-cell {
@@ -510,168 +460,6 @@ input, select {
   font-size: .9rem;
 }
 
-.sale-actions {
-  margin-top: .75rem;
-  padding-top: .75rem;
-  border-top: 1px solid var(--border);
-}
-
-.pickup-date-label,
-.pickup-notes-label {
-  display: flex;
-  flex-direction: column;
-  gap: .35rem;
-  font-size: .875rem;
-  margin-bottom: 1rem;
-  max-width: 280px;
-}
-
-.pickup-notes-label {
-  max-width: 100%;
-  margin-top: 1rem;
-}
-
-.pickup-section-title {
-  margin: 1.25rem 0 .35rem;
-  font-size: 1rem;
-}
-
-.pickup-mode {
-  border: 2px solid var(--border);
-  border-radius: var(--radius);
-  padding: 1rem 1.25rem;
-  margin: 1rem 0;
-  background: var(--surface);
-}
-
-.pickup-mode legend {
-  font-weight: 600;
-  font-size: .9rem;
-  padding: 0 .35rem;
-}
-
-.pickup-mode-option {
-  display: flex;
-  align-items: center;
-  gap: .65rem;
-  margin-bottom: .5rem;
-  cursor: pointer;
-  font-size: .9rem;
-}
-
-.pickup-mode-option:last-child {
-  margin-bottom: 0;
-}
-
-.pickup-mode-option input {
-  width: 1rem;
-  height: 1rem;
-  flex-shrink: 0;
-}
-
-.pickup-none-notice {
-  background: #fff8e6;
-  border: 1px solid #e8c547;
-  border-radius: var(--radius);
-  padding: 1rem 1.25rem;
-  margin: 1rem 0;
-  font-size: .9rem;
-}
-
-.pickup-none-notice.hidden {
-  display: none;
-}
-
-#pickup-locations-wrap.hidden {
-  display: none;
-}
-
-.pickup-locations {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-  margin: 1rem 0;
-}
-
-.pickup-card {
-  background: var(--surface);
-  border: 2px solid var(--border);
-  border-radius: var(--radius);
-  padding: 1rem 1.25rem;
-}
-
-.pickup-card.enabled {
-  border-color: var(--accent);
-  background: #fffaf6;
-}
-
-.pickup-toggle {
-  display: flex;
-  align-items: center;
-  gap: .65rem;
-  font-weight: 600;
-  font-size: .9rem;
-  cursor: pointer;
-  margin-bottom: .75rem;
-  padding-bottom: .75rem;
-  border-bottom: 1px solid var(--border);
-}
-
-.pickup-toggle input[type="checkbox"] {
-  width: 1.25rem;
-  height: 1.25rem;
-  flex-shrink: 0;
-  cursor: pointer;
-}
-
-.pickup-card-body {
-  display: flex;
-  flex-direction: column;
-  gap: .5rem;
-}
-
-.pickup-card-title {
-  font-weight: 700;
-  font-size: 1.05rem;
-}
-
-.pickup-card-address {
-  font-size: .875rem;
-  color: var(--muted);
-}
-
-.pickup-hours-label {
-  display: flex;
-  flex-direction: column;
-  gap: .35rem;
-  font-size: .875rem;
-  font-weight: 600;
-  margin-top: .25rem;
-}
-
-.pickup-hours-label input {
-  font-weight: 400;
-}
-
-.pickup-actions {
-  margin: 1.25rem 0;
-}
-
-.section-divider {
-  border: none;
-  border-top: 2px solid var(--border);
-  margin: 2rem 0;
-}
-
-.estimate-panel h3 {
-  font-size: 1rem;
-}
-
-.estimate-line.overstock {
-  border-color: var(--red);
-  background: #fff5f5;
-}
-
 .item-picker {
   position: relative;
 }
@@ -738,44 +526,6 @@ input, select {
   color: var(--muted);
 }
 
-.estimate-stock-hint {
-  font-size: .75rem;
-  color: var(--muted);
-  margin-top: .2rem;
-}
-
-.estimate-stock-hint.over {
-  color: var(--red);
-  font-weight: 600;
-}
-
-.estimate-stock-alerts {
-  margin: 1rem 0;
-  padding: .75rem 1rem;
-  background: #fff5f5;
-  border: 1px solid var(--red);
-  border-radius: var(--radius);
-  font-size: .875rem;
-}
-
-.estimate-stock-alerts.hidden {
-  display: none;
-}
-
-.estimate-stock-alerts ul {
-  margin: .35rem 0 0;
-  padding-left: 1.25rem;
-}
-
-.share-preview {
-  white-space: pre-wrap;
-  font-family: inherit;
-  font-size: .9rem;
-  line-height: 1.5;
-  margin: 0;
-  color: var(--text);
-}
-
 .list .item-row {
   display: flex;
   justify-content: space-between;
@@ -834,7 +584,8 @@ dialog::backdrop { background: rgba(0,0,0,.3); }
   display: none;
 }
 
-a.primary, a.secondary {
+a.primary,
+a.secondary {
   display: inline-block;
   text-decoration: none;
   text-align: center;
@@ -904,19 +655,19 @@ a.primary, a.secondary {
   }
 
   .toolbar-actions,
-  .toolbar-actions-only {
+.toolbar-actions-only {
     flex-direction: column;
     width: 100%;
   }
 
   .toolbar-actions .primary,
-  .toolbar-actions .secondary,
-  .toolbar-actions a,
-  .toolbar-actions button,
-  .toolbar-actions-only .primary,
-  .toolbar-actions-only .secondary,
-  .toolbar-actions-only a,
-  .toolbar-actions-only button {
+.toolbar-actions .secondary,
+.toolbar-actions a,
+.toolbar-actions button,
+.toolbar-actions-only .primary,
+.toolbar-actions-only .secondary,
+.toolbar-actions-only a,
+.toolbar-actions-only button {
     width: 100%;
     min-height: 44px;
     display: flex;
@@ -938,8 +689,7 @@ a.primary, a.secondary {
   }
 
   #btn-add-line,
-  #btn-add-estimate-line,
-  #btn-import {
+#btn-import {
     width: 100%;
     min-height: 44px;
   }
@@ -949,15 +699,14 @@ a.primary, a.secondary {
   }
 
   .line-row.sale-line,
-  .line-row.estimate-line,
-  .line-row.sale-form-row {
+.line-row.sale-form-row {
     grid-template-columns: 1fr;
     gap: .65rem;
     padding: .85rem;
   }
 
   .line-cell-span-ref,
-  .line-cell-span-all {
+.line-cell-span-all {
     grid-column: auto;
   }
 
@@ -969,38 +718,10 @@ a.primary, a.secondary {
     min-height: 44px;
   }
 
-  .estimate-history-card header {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: .35rem;
-  }
-
-  .estimate-history-actions {
-    flex-direction: column;
-  }
-
-  .estimate-history-actions button {
-    width: 100%;
-    min-height: 44px;
-  }
-
   .sale-card header {
     flex-direction: column;
     align-items: flex-start;
     gap: .5rem;
-  }
-
-  .sale-actions button {
-    width: 100%;
-    min-height: 44px;
-  }
-
-  .pickup-date-label {
-    max-width: none;
-  }
-
-  .pickup-card {
-    padding: .85rem 1rem;
   }
 
   .dialog-actions {
