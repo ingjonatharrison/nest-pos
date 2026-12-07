@@ -87,6 +87,20 @@ function readJsonObject(filename, defaultValue) {
   return JSON.parse(raw);
 }
 
+const UNIT_ALIASES = {
+  pza: 'pza', pieza: 'pza', piezas: 'pza', pz: 'pza',
+  kg: 'kg', kilo: 'kg', kilos: 'kg', kgs: 'kg',
+  l: 'l', lt: 'l', lts: 'l', litro: 'l', litros: 'l',
+};
+
+function normalizeUnit(u) {
+  return UNIT_ALIASES[String(u || '').trim().toLowerCase()] || 'pza';
+}
+
+// Cantidades a granel: 3 decimales (1 g = 0.001 kg). Dinero: 2 decimales.
+const round3 = (n) => Math.round((Number(n) || 0) * 1000) / 1000;
+const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+
 function normalizeName(name) {
   return String(name || '').trim().toLowerCase();
 }
@@ -124,6 +138,7 @@ function toCsv(headers, rows) {
 
 function parseCsv(text) {
   const lines = text
+    .replace(/^\uFEFF/, '')
     .split(/\r?\n/)
     .map((l) => l.trim())
     .filter(Boolean);
@@ -152,6 +167,7 @@ function parseCsv(text) {
     const category = col(parts, 'category', 'type');
     const sku = col(parts, 'sku', 'code', 'barcode');
     const thresholdRaw = col(parts, 'low_stock', 'low_stock_threshold', 'reorder_at');
+    const unitRaw = col(parts, 'unit', 'unidad');
 
     rows.push({
       name,
@@ -161,6 +177,7 @@ function parseCsv(text) {
       srp: srpRaw === '' ? null : Number(srpRaw),
       category: category || null,
       lowStockThreshold: thresholdRaw === '' ? null : Number(thresholdRaw),
+      unit: normalizeUnit(unitRaw),
     });
   }
   return rows;
@@ -179,7 +196,7 @@ app.get('/api/items', (_req, res) => {
 });
 
 app.post('/api/items', (req, res) => {
-  const { name, sku, quantity = 0, wholesalePrice, srp, category, lowStockThreshold = LOW_STOCK_DEFAULT } = req.body;
+  const { name, sku, unit, quantity = 0, wholesalePrice, srp, category, lowStockThreshold = LOW_STOCK_DEFAULT } = req.body;
   if (!name || !String(name).trim()) {
     return res.status(400).json({ error: 'El nombre es obligatorio' });
   }
@@ -196,7 +213,8 @@ app.post('/api/items', (req, res) => {
     id: crypto.randomUUID(),
     name: String(name).trim(),
     sku: sku ? String(sku).trim() : null,
-    quantity: Number(quantity) || 0,
+    unit: normalizeUnit(unit),
+    quantity: round3(quantity),
     wholesalePrice: wholesalePrice != null ? Number(wholesalePrice) : null,
     srp: srp != null ? Number(srp) : null,
     category: category || null,
@@ -215,10 +233,11 @@ app.put('/api/items/:id', (req, res) => {
   const idx = items.findIndex((i) => i.id === req.params.id);
   if (idx === -1) return res.status(404).json({ error: 'Producto no encontrado' });
 
-  const { name, sku, quantity, wholesalePrice, srp, category, lowStockThreshold } = req.body;
+  const { name, sku, unit, quantity, wholesalePrice, srp, category, lowStockThreshold } = req.body;
   if (name != null) items[idx].name = String(name).trim();
   if (sku !== undefined) items[idx].sku = sku ? String(sku).trim() : null;
-  if (quantity != null) items[idx].quantity = Number(quantity);
+  if (unit != null) items[idx].unit = normalizeUnit(unit);
+  if (quantity != null) items[idx].quantity = round3(quantity);
   if (wholesalePrice !== undefined) {
     items[idx].wholesalePrice = wholesalePrice == null ? null : Number(wholesalePrice);
   }
@@ -263,7 +282,7 @@ app.post('/api/import/csv', (req, res) => {
     const existing = findItem(items, row);
 
     if (existing) {
-      existing.quantity += Number(row.quantity) || 0;
+      existing.quantity = round3(existing.quantity + (Number(row.quantity) || 0));
       if (row.wholesalePrice != null && !Number.isNaN(row.wholesalePrice)) {
         existing.wholesalePrice = row.wholesalePrice;
       }
@@ -283,7 +302,8 @@ app.post('/api/import/csv', (req, res) => {
         id: crypto.randomUUID(),
         name: row.name.trim(),
         sku: row.sku,
-        quantity: Number(row.quantity) || 0,
+        unit: row.unit,
+        quantity: round3(row.quantity),
         wholesalePrice: row.wholesalePrice,
         srp: row.srp,
         category: row.category,
@@ -342,11 +362,11 @@ app.post('/api/sales', (req, res) => {
     if (!item) {
       return res.status(400).json({ error: `Producto desconocido: ${line.itemId}` });
     }
-    const qty = Number(line.quantity);
+    const qty = round3(line.quantity);
     if (!qty || qty <= 0) {
       return res.status(400).json({ error: `Cantidad inválida para ${item.name}` });
     }
-    if (item.quantity < qty) {
+    if (round3(item.quantity) < qty) {
       return res.status(400).json({
         error: `No hay suficiente existencia de ${item.name} (hay ${item.quantity}, se necesitan ${qty})`,
       });
@@ -358,24 +378,25 @@ app.post('/api/sales', (req, res) => {
     resolvedLines.push({
       itemId: item.id,
       itemName: item.name,
+      unit: normalizeUnit(item.unit),
       quantity: qty,
       unitPrice,
       unitCost,
-      lineTotal: unitPrice * qty,
-      lineProfit: (unitPrice - unitCost) * qty,
+      lineTotal: round2(unitPrice * qty),
+      lineProfit: round2((unitPrice - unitCost) * qty),
     });
   }
 
   for (const line of resolvedLines) {
     const item = itemMap.get(line.itemId);
-    item.quantity -= line.quantity;
+    item.quantity = round3(item.quantity - line.quantity);
     item.updatedAt = new Date().toISOString();
   }
   writeJson('items.json', items);
 
-  const subtotal = resolvedLines.reduce((s, l) => s + l.lineTotal, 0);
-  const totalProfit = resolvedLines.reduce((s, l) => s + l.lineProfit, 0);
-  const totalCost = resolvedLines.reduce((s, l) => s + l.unitCost * l.quantity, 0);
+  const subtotal = round2(resolvedLines.reduce((s, l) => s + l.lineTotal, 0));
+  const totalProfit = round2(resolvedLines.reduce((s, l) => s + l.lineProfit, 0));
+  const totalCost = round2(resolvedLines.reduce((s, l) => s + l.unitCost * l.quantity, 0));
 
   const sale = {
     id: crypto.randomUUID(),
@@ -450,11 +471,12 @@ app.get('/api/stats', (_req, res) => {
 
 app.get('/api/export/inventory.csv', (_req, res) => {
   const items = readJson('items.json');
-  const headers = ['name', 'sku', 'category', 'quantity', 'wholesale', 'srp', 'low_stock'];
+  const headers = ['name', 'sku', 'category', 'unit', 'quantity', 'wholesale', 'srp', 'low_stock'];
   const rows = items.map((i) => ({
     name: i.name,
     sku: i.sku || '',
     category: i.category || '',
+    unit: normalizeUnit(i.unit),
     quantity: i.quantity,
     wholesale: i.wholesalePrice ?? '',
     srp: i.srp ?? '',
@@ -470,7 +492,7 @@ app.get('/api/export/sales.csv', (_req, res) => {
   sales.sort((a, b) => new Date(b.soldAt) - new Date(a.soldAt));
   const headers = [
     'sold_at', 'buyer_name', 'reference_number', 'payment_method',
-    'item_name', 'quantity', 'unit_price', 'line_total', 'line_profit',
+    'item_name', 'quantity', 'unit', 'unit_price', 'line_total', 'line_profit',
     'sale_subtotal', 'sale_profit', 'notes',
   ];
   const rows = [];
@@ -483,6 +505,7 @@ app.get('/api/export/sales.csv', (_req, res) => {
         payment_method: sale.paymentMethod,
         item_name: line.itemName,
         quantity: line.quantity,
+        unit: normalizeUnit(line.unit),
         unit_price: line.unitPrice,
         line_total: line.lineTotal,
         line_profit: line.lineProfit,

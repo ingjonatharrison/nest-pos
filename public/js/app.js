@@ -21,6 +21,38 @@ function fmt(n) {
     : symbol + Number(n).toLocaleString(locale, { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 }
 
+// Unidades: la existencia se guarda en la unidad base (pza, kg o L).
+// En kg y L se puede vender en la subunidad (g, ml).
+const UNITS = {
+  pza: { label: 'pza', per: 'por pieza', sub: null },
+  kg: { label: 'kg', per: 'por kilo', sub: { label: 'g', factor: 1000 } },
+  l: { label: 'L', per: 'por litro', sub: { label: 'ml', factor: 1000 } },
+};
+
+function unitOf(item) {
+  return UNITS[item?.unit] ? item.unit : 'pza';
+}
+
+function fmtNum(n) {
+  return Number(n).toLocaleString(cfg().locale, { maximumFractionDigits: 3 });
+}
+
+// 0.35 kg -> "350 g"; 20 kg -> "20 kg"; 10 pza -> "10 pza"
+function fmtQtyUnit(q, unitKey) {
+  const U = UNITS[UNITS[unitKey] ? unitKey : 'pza'];
+  if (U.sub && q > 0 && q < 1) return `${fmtNum(q * U.sub.factor)} ${U.sub.label}`;
+  return `${fmtNum(q)} ${U.label}`;
+}
+
+function fmtQty(item, q = item.quantity) {
+  return fmtQtyUnit(q, unitOf(item));
+}
+
+function fmtPrice(item, n) {
+  const key = unitOf(item);
+  return fmt(n) + (key === 'pza' ? '' : ` / ${UNITS[key].label}`);
+}
+
 function fmtDate(iso) {
   return new Date(iso).toLocaleString(cfg().locale, {
     dateStyle: 'medium',
@@ -33,14 +65,7 @@ async function loadShopConfig() {
   document.title = `${shopConfig.shopName} — ${shopConfig.shopTagline}`;
   document.getElementById('shop-title').textContent = shopConfig.shopName;
 
-  const wholesaleLabel = document.getElementById('label-wholesale');
-  const retailLabel = document.getElementById('label-retail');
-  if (wholesaleLabel) {
-    wholesaleLabel.textContent = `${shopConfig.labels.wholesalePrice} (${shopConfig.currency.symbol})`;
-  }
-  if (retailLabel) {
-    retailLabel.textContent = `${shopConfig.labels.retailPrice} (${shopConfig.currency.symbol})`;
-  }
+  updateDialogUnitLabels();
 
   const categoryInput = document.getElementById('item-category-input');
   if (categoryInput) categoryInput.placeholder = shopConfig.labels.categoryPlaceholder;
@@ -159,7 +184,6 @@ async function loadDashboard() {
   const grid = document.getElementById('stats-grid');
   grid.innerHTML = `
     <div class="stat-card"><div class="label">Productos</div><div class="value">${stats.itemCount}</div></div>
-    <div class="stat-card"><div class="label">Unidades en existencia</div><div class="value">${stats.totalUnits}</div></div>
     <div class="stat-card"><div class="label">Valor del inventario (costo)</div><div class="value">${fmt(stats.inventoryValue)}</div></div>
     <div class="stat-card"><div class="label">Valor del inventario (venta)</div><div class="value">${fmt(stats.retailValue)}</div></div>
     <div class="stat-card"><div class="label">Ventas totales</div><div class="value">${stats.totalSales}</div></div>
@@ -175,7 +199,7 @@ async function loadDashboard() {
     lowList.innerHTML = low
       .map(
         (i) =>
-          `<div class="item-row"><span>${escapeHtml(i.name)}${i.sku ? ` <span class="meta">(${escapeHtml(i.sku)})</span>` : ''}</span><span class="${i.quantity <= 0 ? 'qty-zero' : 'qty-low'}">quedan ${i.quantity}</span></div>`
+          `<div class="item-row"><span>${escapeHtml(i.name)}${i.sku ? ` <span class="meta">(${escapeHtml(i.sku)})</span>` : ''}</span><span class="${i.quantity <= 0 ? 'qty-zero' : 'qty-low'}">quedan ${fmtQty(i)}</span></div>`
       )
       .join('');
   }
@@ -226,9 +250,9 @@ function renderInventoryTable(filter = '') {
       <td data-label="Código">${escapeHtml(i.sku || '—')}</td>
       <td data-label="Producto">${escapeHtml(i.name)}</td>
       <td data-label="Categoría">${escapeHtml(i.category || '—')}</td>
-      <td class="${qtyClass(i)}" data-label="Cant.">${i.quantity}</td>
-      <td data-label="Costo">${fmt(i.wholesalePrice)}</td>
-      <td data-label="Precio">${fmt(i.srp)}</td>
+      <td class="${qtyClass(i)}" data-label="Cant.">${fmtQty(i)}</td>
+      <td data-label="Costo">${fmtPrice(i, i.wholesalePrice)}</td>
+      <td data-label="Precio">${fmtPrice(i, i.srp)}</td>
       <td data-label="Margen">${marginPct(i.wholesalePrice, i.srp)}</td>
       <td class="inventory-actions" data-label="Acciones">
         <button class="icon-btn" data-edit="${i.id}">Editar</button>
@@ -260,6 +284,7 @@ document.getElementById('item-cancel').addEventListener('click', () => itemDialo
 function openItemDialog(id) {
   itemForm.reset();
   itemForm.id.value = id || '';
+  document.getElementById('item-unit').value = id ? unitOf(items.find((i) => i.id === id)) : 'pza';
   document.getElementById('item-dialog-title').textContent = id ? 'Editar producto' : 'Agregar producto';
 
   if (id) {
@@ -274,8 +299,35 @@ function openItemDialog(id) {
       itemForm.srp.value = item.srp ?? '';
     }
   }
+  updateDialogUnitLabels();
   itemDialog.showModal();
 }
+
+function updateDialogUnitLabels() {
+  const key = document.getElementById('item-unit')?.value || 'pza';
+  const U = UNITS[key] || UNITS.pza;
+  const sym = cfg().currency.symbol;
+  const labels = cfg().labels;
+  const set = (id, text) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = text;
+  };
+  set('label-wholesale', `${labels.wholesalePrice || 'Costo'} ${U.per} (${sym})`);
+  set('label-retail', `${labels.retailPrice || 'Precio de venta'} ${U.per} (${sym})`);
+  set('label-quantity', key === 'pza' ? 'Cantidad en existencia (piezas)' : `Existencia (en ${U.label})`);
+  set('label-low-stock', key === 'pza' ? 'Avisar cuando queden' : `Avisar cuando queden (${U.label})`);
+}
+
+// Si pagaste un total por toda la compra, calcula el costo por unidad.
+function recalcCostFromTotal() {
+  const total = Number(document.getElementById('item-total-paid').value);
+  const qty = Number(itemForm.elements.quantity.value);
+  if (total > 0 && qty > 0) itemForm.elements.wholesalePrice.value = Math.round((total / qty) * 100) / 100;
+}
+
+document.getElementById('item-unit').addEventListener('change', updateDialogUnitLabels);
+document.getElementById('item-total-paid').addEventListener('input', recalcCostFromTotal);
+itemForm.elements.quantity.addEventListener('input', recalcCostFromTotal);
 
 itemForm.addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -284,6 +336,7 @@ itemForm.addEventListener('submit', async (e) => {
     name: fd.get('name'),
     sku: fd.get('sku') || null,
     category: fd.get('category') || null,
+    unit: fd.get('unit') || 'pza',
     quantity: Number(fd.get('quantity')) || 0,
     lowStockThreshold: Number(fd.get('lowStockThreshold')) || cfg().defaultLowStockThreshold,
     wholesalePrice: fd.get('wholesalePrice') === '' ? null : Number(fd.get('wholesalePrice')),
@@ -365,7 +418,7 @@ function pickerDisplayName(itemId, { inStockOnly = false } = {}) {
   if (!item) return '';
   let label = item.name;
   if (item.sku) label += ` [${item.sku}]`;
-  if (inStockOnly) label += ` (${item.quantity} @ ${fmt(item.srp)})`;
+  if (inStockOnly) label += ` (${fmtQty(item)} @ ${fmtPrice(item, item.srp)})`;
   return label;
 }
 
@@ -392,7 +445,7 @@ function populatePickerMenu(picker, query = '') {
         <span class="item-picker-meta">${[
           i.sku ? escapeHtml(i.sku) : '',
           i.category ? escapeHtml(i.category) : '',
-          inStockOnly ? `${i.quantity} @ ${fmt(i.srp)}` : fmt(i.srp),
+          inStockOnly ? `${fmtQty(i)} @ ${fmtPrice(i, i.srp)}` : fmtPrice(i, i.srp),
         ]
           .filter(Boolean)
           .join(' · ')}</span>
@@ -475,6 +528,17 @@ function renderLineCell(label, controlHtml, { note = '' } = {}) {
     </div>`;
 }
 
+function lineTotal(line) {
+  return Math.round((line.unitPrice || 0) * (line.quantity || 0) * 100) / 100;
+}
+
+// Cantidad tal como se muestra en el campo (kg o g, L o ml)
+function displayQty(line, unitKey) {
+  const U = UNITS[unitKey];
+  if (line.entryUnit === 'sub' && U.sub) return Math.round(line.quantity * U.sub.factor * 1000) / 1000;
+  return line.quantity;
+}
+
 function renderSaleLines() {
   const container = document.getElementById('sale-lines');
   if (saleLines.length === 0) {
@@ -483,22 +547,41 @@ function renderSaleLines() {
     return;
   }
 
+  const spacer = '<span class="line-note line-note-spacer" aria-hidden="true">&nbsp;</span>';
+
   container.innerHTML = saleLines
-    .map(
-      (line, idx) => `
+    .map((line, idx) => {
+      const item = items.find((i) => i.id === line.itemId);
+      const key = unitOf(item);
+      const U = UNITS[key];
+      const weighed = Boolean(U.sub);
+      const unitSelect = weighed
+        ? `<select data-field="entryUnit" class="line-input">
+             <option value="base"${line.entryUnit !== 'sub' ? ' selected' : ''}>${U.label}</option>
+             <option value="sub"${line.entryUnit === 'sub' ? ' selected' : ''}>${U.sub.label}</option>
+           </select>`
+        : '';
+      const qtyControl = `<div class="qty-with-unit">
+          <input type="number" min="0" step="${weighed ? 'any' : '1'}" data-field="quantity" class="line-input" value="${displayQty(line, key)}">
+          ${unitSelect}
+        </div>`;
+      const stockNote = item ? `<span class="line-note">Hay ${escapeHtml(fmtQty(item))}</span>` : spacer;
+      const priceLabel = weighed ? `Precio por ${U.label}` : 'Precio unitario';
+
+      return `
     <div class="line-row sale-line" data-idx="${idx}">
-      ${renderLineCell('Producto', renderItemPicker(line.itemId, { inStockOnly: true }), { note: '<span class="line-note line-note-spacer" aria-hidden="true">&nbsp;</span>' })}
-      ${renderLineCell('Cant.', `<input type="number" min="1" data-field="quantity" class="line-input" value="${line.quantity}">`, { note: '<span class="line-note line-note-spacer" aria-hidden="true">&nbsp;</span>' })}
-      ${renderLineCell('Precio unitario', `<input type="number" min="0" step="0.01" data-field="unitPrice" class="line-input" value="${line.unitPrice ?? ''}">`)}
-      ${renderLineCell('Importe', `<input type="text" class="line-input" readonly value="${fmt((line.unitPrice || 0) * line.quantity)}">`)}
+      ${renderLineCell('Producto', renderItemPicker(line.itemId, { inStockOnly: true }), { note: spacer })}
+      ${renderLineCell('Cantidad', qtyControl, { note: stockNote })}
+      ${renderLineCell(priceLabel, `<input type="number" min="0" step="0.01" data-field="unitPrice" class="line-input" value="${line.unitPrice ?? ''}">`)}
+      ${renderLineCell('Importe', `<input type="text" class="line-input" readonly data-total value="${fmt(lineTotal(line))}">`)}
       <div class="line-cell line-cell-action">
         <span class="line-label line-label-empty" aria-hidden="true">&nbsp;</span>
         <div class="line-control">
           <button type="button" class="icon-btn line-remove" data-remove>Quitar</button>
         </div>
       </div>
-    </div>`
-    )
+    </div>`;
+    })
     .join('');
 
   updateSaleSummary();
@@ -513,18 +596,31 @@ function focusLastPicker(containerId) {
 function handleSaleLineInput(e) {
   const row = e.target.closest('.sale-line');
   if (!row || !e.target.dataset.field) return;
-  const idx = Number(row.dataset.idx);
-  const line = saleLines[idx];
+  const line = saleLines[Number(row.dataset.idx)];
   if (!line) return;
 
+  const item = items.find((i) => i.id === line.itemId);
+  const key = unitOf(item);
+  const U = UNITS[key];
   const field = e.target.dataset.field;
+
+  if (field === 'entryUnit') {
+    // Solo cambia cómo se muestra la cantidad (1 kg = 1000 g); la cantidad real no cambia.
+    line.entryUnit = e.target.value;
+    row.querySelector('[data-field="quantity"]').value = displayQty(line, key);
+    return;
+  }
+
+  // Se actualiza sin volver a dibujar la fila, para no perder el cursor mientras se escribe.
   if (field === 'quantity') {
-    line.quantity = Number(e.target.value) || 1;
-    renderSaleLines();
+    const typed = Number(e.target.value) || 0;
+    const factor = line.entryUnit === 'sub' && U.sub ? U.sub.factor : 1;
+    line.quantity = Math.round((typed / factor) * 1000) / 1000;
   } else if (field === 'unitPrice') {
     line.unitPrice = Number(e.target.value) || 0;
-    renderSaleLines();
   }
+  row.querySelector('[data-total]').value = fmt(lineTotal(line));
+  updateSaleSummary();
 }
 
 function handleSaleLineClick(e) {
@@ -545,6 +641,8 @@ function handleSaleLinePick(e) {
   line.itemId = e.detail.itemId;
   const item = items.find((i) => i.id === e.detail.itemId);
   line.unitPrice = item?.srp ?? 0;
+  line.quantity = 1;
+  line.entryUnit = 'base';
   renderSaleLines();
 }
 
@@ -559,10 +657,9 @@ function updateSaleSummary() {
   for (const line of saleLines) {
     if (!line.itemId) continue;
     const item = items.find((i) => i.id === line.itemId);
-    const price = line.unitPrice ?? item?.srp ?? 0;
     const cost = item?.wholesalePrice ?? 0;
-    subtotal += price * line.quantity;
-    profit += (price - cost) * line.quantity;
+    subtotal += lineTotal(line);
+    profit += ((line.unitPrice || 0) - cost) * (line.quantity || 0);
   }
   document.getElementById('sale-summary').innerHTML =
     saleLines.length === 0
@@ -578,6 +675,7 @@ document.getElementById('btn-add-line').addEventListener('click', () => {
   saleLines.push({
     itemId: '',
     quantity: 1,
+    entryUnit: 'base',
     unitPrice: null,
   });
   renderSaleLines();
@@ -593,6 +691,10 @@ document.getElementById('btn-complete-sale').addEventListener('click', async () 
   }
   if (saleLines.some((l) => !l.itemId)) {
     toast('Selecciona un producto en cada renglón', true);
+    return;
+  }
+  if (saleLines.some((l) => !(l.quantity > 0))) {
+    toast('La cantidad debe ser mayor a cero', true);
     return;
   }
 
@@ -632,6 +734,13 @@ async function loadSales() {
   renderSales(document.getElementById('sales-search').value);
 }
 
+function saleLineText(l) {
+  const unit = UNITS[l.unit] ? l.unit : 'pza';
+  const price = fmt(l.unitPrice) + (unit === 'pza' ? '' : ` / ${UNITS[unit].label}`);
+  const qty = unit === 'pza' ? `${fmtNum(l.quantity)}×` : `${fmtQtyUnit(l.quantity, unit)} de`;
+  return `${qty} ${escapeHtml(l.itemName)} @ ${price} = ${fmt(l.lineTotal)}`;
+}
+
 function renderSales(filter = '') {
   const q = filter.toLowerCase();
   const filtered = sales.filter(
@@ -662,7 +771,7 @@ function renderSales(filter = '') {
         </div>
       </header>
       <ul>
-        ${s.lineItems.map((l) => `<li>${l.quantity}× ${escapeHtml(l.itemName)} @ ${fmt(l.unitPrice)}</li>`).join('')}
+        ${s.lineItems.map((l) => `<li>${saleLineText(l)}</li>`).join('')}
       </ul>
       ${s.notes ? `<p class="meta">${escapeHtml(s.notes)}</p>` : ''}
     </article>`

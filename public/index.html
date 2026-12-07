@@ -77,7 +77,7 @@
       <h2>Importar / Reabastecer desde CSV</h2>
       <p class="hint">
         Pega el CSV con encabezados. Obligatorio: <code>name</code>.
-        Opcionales: <code>quantity</code>, <code>wholesale</code>, <code>srp</code>, <code>sku</code>, <code>category</code>, <code>low_stock</code>.
+        Opcionales: <code>quantity</code>, <code>wholesale</code>, <code>srp</code>, <code>sku</code>, <code>category</code>, <code>low_stock</code>, <code>unit</code> (pza, kg o l).
         Los productos que ya existen (por código o nombre) suman la cantidad; los nombres nuevos crean productos. Los encabezados del CSV se quedan en inglés (name, sku, quantity, wholesale = costo, srp = precio de venta).
       </p>
       <pre class="sample" id="csv-sample"></pre>
@@ -163,10 +163,18 @@
       <label>Nombre <input name="name" required></label>
       <label>Código <input name="sku" placeholder="Código del producto (opcional)"></label>
       <label>Categoría <input name="category" id="item-category-input"></label>
-      <label>Cantidad <input name="quantity" type="number" min="0" value="0"></label>
-      <label>Avisar cuando queden <input name="lowStockThreshold" type="number" min="0" id="item-low-stock-input"></label>
-      <label><span id="label-wholesale">Costo</span> <input name="wholesalePrice" type="number" min="0" step="0.01"></label>
-      <label><span id="label-retail">Precio de venta</span> <input name="srp" type="number" min="0" step="0.01"></label>
+      <label>Se vende por
+        <select name="unit" id="item-unit">
+          <option value="pza">Pieza (paquete, botella, lata…)</option>
+          <option value="kg">Kilo (a granel: puedes vender en gramos)</option>
+          <option value="l">Litro (a granel: puedes vender en mililitros)</option>
+        </select>
+      </label>
+      <label><span id="label-quantity">Cantidad en existencia</span> <input name="quantity" type="number" min="0" step="any" value="0"></label>
+      <label>Pagué en total por esta compra (opcional) <input id="item-total-paid" type="number" min="0" step="any" placeholder="Calcula el costo por unidad"></label>
+      <label><span id="label-wholesale">Costo</span> <input name="wholesalePrice" type="number" min="0" step="any"></label>
+      <label><span id="label-retail">Precio de venta</span> <input name="srp" type="number" min="0" step="any"></label>
+      <label><span id="label-low-stock">Avisar cuando queden</span> <input name="lowStockThreshold" type="number" min="0" step="any" id="item-low-stock-input"></label>
       <div class="dialog-actions">
         <button type="button" id="item-cancel">Cancelar</button>
         <button type="submit" class="primary">Guardar</button>

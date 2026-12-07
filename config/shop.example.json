@@ -21,9 +21,9 @@
   "labels": {
     "wholesalePrice": "Costo",
     "retailPrice": "Precio de venta",
-    "categoryPlaceholder": "bebidas, botanas, lácteos…",
+    "categoryPlaceholder": "bebidas, botanas, granos…",
     "defaultCategory": "Otros"
   },
   "backupFilePrefix": "abarrotes-respaldo",
-  "sampleCsv": "name,sku,quantity,wholesale,srp,category,low_stock\nRefresco cola 600 ml,REF-600,24,11.50,16.00,bebidas,6\nGalletas surtidas,GAL-001,18,9.00,14.50,botanas,5"
+  "sampleCsv": "name,sku,unit,quantity,wholesale,srp,category,low_stock\nHuevo blanco,HUE-KG,kg,20,35.00,45.00,huevo,3\nFrijol negro,FRI-KG,kg,25,28.00,38.00,granos,5\nRefresco cola 600 ml,REF-600,pza,24,11.50,16.00,bebidas,6"
 }

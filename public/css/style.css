@@ -861,3 +861,20 @@ a.secondary {
     grid-template-columns: 1fr;
   }
 }
+
+/* Cantidad con selector de unidad (kg / g, L / ml) */
+.qty-with-unit {
+  display: flex;
+  gap: .35rem;
+}
+
+.qty-with-unit input.line-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: auto;
+}
+
+.qty-with-unit select.line-input {
+  flex: 0 0 4.2rem;
+  width: 4.2rem;
+}
