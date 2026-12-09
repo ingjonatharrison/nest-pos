@@ -335,6 +335,7 @@ app.post('/api/import/csv', (req, res) => {
 // --- Sales ---
 
 app.get('/api/sales', (_req, res) => {
+  ensureMonthsClosed();
   const sales = readJson('sales.json');
   sales.sort((a, b) => new Date(b.soldAt) - new Date(a.soldAt));
   res.json(sales);
@@ -436,7 +437,165 @@ app.get('/api/health', (_req, res) => {
   });
 });
 
+// --- Cortes mensuales ---
+// Al empezar un mes nuevo, las ventas de los meses anteriores se resumen en data/cortes.json
+// (ventas por día, totales y productos vendidos). El detalle de cada venta se mueve a
+// data/archivo/ventas-AAAA-MM.json, que la app ya no carga: así sales.json se mantiene chico.
+const pad2 = (n) => String(n).padStart(2, '0');
+
+function dateKey(iso) {
+  const d = new Date(iso);
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+}
+
+function currentMonthKey() {
+  return dateKey(new Date().toISOString()).slice(0, 7);
+}
+
+function finishCorte(month, days, products, totals) {
+  return {
+    month,
+    totals: {
+      sales: totals.sales,
+      revenue: round2(totals.revenue),
+      profit: round2(totals.profit),
+      cost: round2(totals.cost),
+    },
+    days: [...days.values()]
+      .map((d) => ({ date: d.date, sales: d.sales, revenue: round2(d.revenue), profit: round2(d.profit) }))
+      .sort((a, b) => a.date.localeCompare(b.date)),
+    products: [...products.values()]
+      .map((p) => ({ name: p.name, unit: p.unit, quantity: round3(p.quantity), revenue: round2(p.revenue), profit: round2(p.profit) }))
+      .sort((a, b) => b.revenue - a.revenue)
+      .slice(0, 200),
+  };
+}
+
+function buildCorte(month, sales) {
+  const days = new Map();
+  const products = new Map();
+  const totals = { sales: 0, revenue: 0, profit: 0, cost: 0 };
+  for (const sale of sales) {
+    const date = dateKey(sale.soldAt);
+    const d = days.get(date) || { date, sales: 0, revenue: 0, profit: 0 };
+    d.sales += 1;
+    d.revenue += sale.subtotal || 0;
+    d.profit += sale.totalProfit || 0;
+    days.set(date, d);
+    totals.sales += 1;
+    totals.revenue += sale.subtotal || 0;
+    totals.profit += sale.totalProfit || 0;
+    totals.cost += (sale.subtotal || 0) - (sale.totalProfit || 0);
+    for (const l of sale.lineItems || []) {
+      const unit = normalizeUnit(l.unit);
+      const key = `${l.itemName}|${unit}`;
+      const p = products.get(key) || { name: l.itemName, unit, quantity: 0, revenue: 0, profit: 0 };
+      p.quantity += l.quantity || 0;
+      p.revenue += l.lineTotal || 0;
+      p.profit += l.lineProfit || 0;
+      products.set(key, p);
+    }
+  }
+  return finishCorte(month, days, products, totals);
+}
+
+// Une dos cortes del mismo mes (por si llega una venta tardía a un mes ya cerrado).
+function mergeCorte(a, b) {
+  const days = new Map();
+  for (const d of [...a.days, ...b.days]) {
+    const x = days.get(d.date) || { date: d.date, sales: 0, revenue: 0, profit: 0 };
+    x.sales += d.sales; x.revenue += d.revenue; x.profit += d.profit;
+    days.set(d.date, x);
+  }
+  const products = new Map();
+  for (const p of [...a.products, ...b.products]) {
+    const key = `${p.name}|${p.unit}`;
+    const x = products.get(key) || { name: p.name, unit: p.unit, quantity: 0, revenue: 0, profit: 0 };
+    x.quantity += p.quantity; x.revenue += p.revenue; x.profit += p.profit;
+    products.set(key, x);
+  }
+  const totals = {
+    sales: a.totals.sales + b.totals.sales,
+    revenue: a.totals.revenue + b.totals.revenue,
+    profit: a.totals.profit + b.totals.profit,
+    cost: a.totals.cost + b.totals.cost,
+  };
+  return finishCorte(a.month, days, products, totals);
+}
+
+let closedCheckMonth = '';
+
+function ensureMonthsClosed() {
+  const current = currentMonthKey();
+  if (closedCheckMonth === current) return;
+  try {
+    const sales = readJson('sales.json');
+    const old = sales.filter((sale) => dateKey(sale.soldAt).slice(0, 7) < current);
+    if (old.length > 0) {
+      fs.mkdirSync(path.join(DATA_DIR, 'archivo'), { recursive: true });
+      const byMonth = new Map();
+      for (const sale of old) {
+        const m = dateKey(sale.soldAt).slice(0, 7);
+        if (!byMonth.has(m)) byMonth.set(m, []);
+        byMonth.get(m).push(sale);
+      }
+      let cortes = readJson('cortes.json');
+      for (const [month, moving] of byMonth) {
+        const archiveFile = `archivo/ventas-${month}.json`;
+        const hadArchive = fs.existsSync(path.join(DATA_DIR, archiveFile));
+        const archive = hadArchive ? readJson(archiveFile) : [];
+        const ids = new Set(archive.map((x) => x.id));
+        for (const sale of moving) if (!ids.has(sale.id)) archive.push(sale);
+        writeJson(archiveFile, archive);
+        const fresh = buildCorte(month, archive);
+        const existing = cortes.find((c) => c.month === month);
+        const corte = !hadArchive && existing ? mergeCorte(existing, fresh) : fresh;
+        cortes = cortes.filter((c) => c.month !== month);
+        cortes.push(corte);
+      }
+      cortes.sort((a, b) => a.month.localeCompare(b.month));
+      // Orden seguro: primero el archivo y el corte, al final se quitan las ventas de sales.json.
+      writeJson('cortes.json', cortes);
+      writeJson('sales.json', sales.filter((sale) => dateKey(sale.soldAt).slice(0, 7) >= current));
+      console.log(`Corte mensual: ${old.length} venta(s) de meses anteriores archivadas.`);
+    }
+    closedCheckMonth = current;
+  } catch (err) {
+    console.error('No se pudo hacer el corte mensual:', err.message);
+  }
+}
+
+function liveCorte(month) {
+  const sales = readJson('sales.json').filter((sale) => dateKey(sale.soldAt).slice(0, 7) === month);
+  return buildCorte(month, sales);
+}
+
+app.get('/api/reportes/meses', (_req, res) => {
+  ensureMonthsClosed();
+  const current = currentMonthKey();
+  const list = readJson('cortes.json')
+    .filter((c) => c.month !== current)
+    .map((c) => ({ month: c.month, ...c.totals, closed: true }));
+  list.push({ month: current, ...liveCorte(current).totals, closed: false });
+  list.sort((a, b) => a.month.localeCompare(b.month));
+  res.json(list);
+});
+
+app.get('/api/reportes/mes', (req, res) => {
+  ensureMonthsClosed();
+  const current = currentMonthKey();
+  const month = String(req.query.month || current);
+  if (!/^\d{4}-\d{2}$/.test(month)) {
+    return res.status(400).json({ error: 'El mes debe tener el formato AAAA-MM' });
+  }
+  if (month === current) return res.json({ ...liveCorte(current), closed: false });
+  const corte = readJson('cortes.json').find((c) => c.month === month);
+  if (!corte) return res.status(404).json({ error: 'No hay datos de ese mes' });
+  res.json({ ...corte, closed: true });
+});
+
 app.get('/api/stats', (_req, res) => {
+  ensureMonthsClosed();
   const items = readJson('items.json');
   const sales = readJson('sales.json');
 
@@ -523,6 +682,7 @@ app.get('/api/export/sales.csv', (_req, res) => {
 const BACKUP_FILES = [
   'items.json',
   'sales.json',
+  'cortes.json',
   'restocks.json',
 ];
 
@@ -531,6 +691,7 @@ app.get('/api/export/backup.json', (_req, res) => {
   const files = {
     'items.json': readJson('items.json'),
     'sales.json': readJson('sales.json'),
+    'cortes.json': readJson('cortes.json'),
     'restocks.json': readJson('restocks.json'),
   };
   const backup = {
@@ -568,6 +729,8 @@ app.post('/api/import/backup', (req, res) => {
 
   res.json({ ok: true, restored });
 });
+
+ensureMonthsClosed();
 
 const server = app.listen(PORT, () => {
   console.log(`${shopConfig.shopName} running on port ${PORT}`);

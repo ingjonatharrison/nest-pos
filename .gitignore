@@ -7,3 +7,4 @@ nest-pos.log
 config/shop.json
 data/*.json
 .env
+data/archivo/

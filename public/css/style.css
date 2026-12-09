@@ -301,7 +301,7 @@ select {
 .sale-line,
 .line-row.sale-line {
   display: grid;
-  grid-template-columns: minmax(200px, 2.2fr) 88px 108px 108px 76px;
+  grid-template-columns: minmax(150px, 2fr) 176px 100px 100px 70px;
   gap: .5rem;
   align-items: start;
   margin-bottom: .5rem;
@@ -877,4 +877,65 @@ a.secondary {
 .qty-with-unit select.line-input {
   flex: 0 0 4.2rem;
   width: 4.2rem;
+  padding-left: .4rem;
+  padding-right: .2rem;
 }
+
+/* Resumen: gráficas por mes */
+.stats-grid-compact {
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: .75rem;
+  margin-bottom: 1rem;
+}
+
+.stats-grid-compact .stat-card .value { font-size: 1.25rem; }
+
+.report-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .75rem;
+  margin-bottom: .75rem;
+}
+
+.report-head h3 { margin: 0; }
+.report-head select { min-width: 14rem; max-width: 100%; }
+
+.panel h4 { margin: 1.25rem 0 .5rem; font-size: .95rem; }
+
+.chart svg { display: block; width: 100%; height: auto; }
+.chart .grid-line { stroke: var(--border); stroke-width: 1; }
+.chart .axis-label { fill: var(--muted); font-size: 11px; }
+.chart .line { fill: none; stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.chart .area { stroke: none; opacity: .1; }
+.chart .dot { stroke: var(--surface); stroke-width: 1.5; }
+.chart .hit { fill: transparent; }
+.chart .hit:hover { fill: rgba(0, 0, 0, .05); }
+.chart-empty { padding: 2rem 1rem; text-align: center; color: var(--muted); font-size: .9rem; }
+
+.chart .s-revenue.line, .chart .s-revenue.dot, .chart .s-revenue.bar, .chart .s-revenue.area { stroke: var(--accent); }
+.chart .s-profit.line, .chart .s-profit.dot, .chart .s-profit.bar, .chart .s-profit.area { stroke: var(--green); }
+.chart .s-revenue.dot, .chart .s-revenue.bar, .chart .s-revenue.area { fill: var(--accent); }
+.chart .s-profit.dot, .chart .s-profit.bar, .chart .s-profit.area { fill: var(--green); }
+.chart .bar { stroke: none; }
+
+.chart-legend {
+  display: flex;
+  gap: 1.25rem;
+  margin: .25rem 0 0;
+  font-size: .8rem;
+  color: var(--muted);
+}
+
+.legend-dot {
+  display: inline-block;
+  width: .7rem;
+  height: .7rem;
+  margin-right: .35rem;
+  border-radius: 2px;
+  vertical-align: middle;
+}
+
+.legend-dot.s-revenue { background: var(--accent); }
+.legend-dot.s-profit { background: var(--green); }

@@ -18,7 +18,7 @@ function fmt(n) {
   const { symbol, locale } = cfg().currency;
   return n == null || Number.isNaN(n)
     ? '—'
-    : symbol + Number(n).toLocaleString(locale, { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+    : symbol + Number(n).toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
 // Unidades: la existencia se guarda en la unidad base (pza, kg o L).
@@ -179,6 +179,184 @@ document.getElementById('backup-file-input').addEventListener('change', async (e
   }
 });
 
+// ---------------------------------------------------------------
+// Gráficas del Resumen (SVG dibujado aquí mismo: no necesita internet)
+// ---------------------------------------------------------------
+let reportMonth = '';
+let monthsList = [];
+let monthReport = null;
+
+function niceMax(v) {
+  if (v <= 0) return 10;
+  const exp = Math.pow(10, Math.floor(Math.log10(v)));
+  const f = v / exp;
+  return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * exp;
+}
+
+function fmtShort(n) {
+  const sym = cfg().currency.symbol;
+  if (Math.abs(n) >= 1000) {
+    return `${sym}${(n / 1000).toLocaleString(cfg().locale, { maximumFractionDigits: 1 })}k`;
+  }
+  return `${sym}${Math.round(n).toLocaleString(cfg().locale)}`;
+}
+
+function monthLabel(key, opts = { month: 'long', year: 'numeric' }) {
+  const [y, m] = key.split('-').map(Number);
+  const text = new Date(y, m - 1, 1).toLocaleDateString(cfg().locale, opts);
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+function chartScale(values) {
+  const lo = Math.min(0, ...values);
+  const hi = Math.max(0, ...values);
+  const max = niceMax(hi);
+  const min = lo < 0 ? -niceMax(-lo) : 0;
+  return { min, max };
+}
+
+function chartGrid(W, H, L, R, T, B, scale) {
+  let out = '';
+  for (let k = 0; k <= 4; k++) {
+    const v = scale.min + ((scale.max - scale.min) * k) / 4;
+    const y = T + (H - T - B) * (1 - k / 4);
+    out += `<line class="grid-line" x1="${L}" x2="${W - R}" y1="${y}" y2="${y}"/>`;
+    out += `<text class="axis-label" x="${L - 6}" y="${y + 4}" text-anchor="end">${fmtShort(v)}</text>`;
+  }
+  return out;
+}
+
+function lineChartSvg(el, labels, series, tips) {
+  const W = Math.max(300, el.clientWidth || 640);
+  const H = 260, L = 48, R = 12, T = 12, B = 28;
+  const n = labels.length;
+  const scale = chartScale(series.flatMap((s) => s.values));
+  const x = (i) => L + (n <= 1 ? (W - L - R) / 2 : (i * (W - L - R)) / (n - 1));
+  const y = (v) => T + (H - T - B) * (1 - (v - scale.min) / (scale.max - scale.min));
+  const step = Math.ceil(n / Math.max(4, Math.floor((W - L - R) / 38)));
+  let svg = chartGrid(W, H, L, R, T, B, scale);
+  labels.forEach((lab, i) => {
+    if (i % step === 0 || i === n - 1) {
+      svg += `<text class="axis-label" x="${x(i)}" y="${H - 8}" text-anchor="middle">${lab}</text>`;
+    }
+  });
+  const base = y(Math.max(scale.min, 0));
+  series.forEach((s, si) => {
+    const pts = s.values.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`);
+    if (si === 0 && n > 1) {
+      svg += `<polygon class="area ${s.cls}" points="${x(0).toFixed(1)},${base} ${pts.join(' ')} ${x(n - 1).toFixed(1)},${base}"/>`;
+    }
+    svg += `<polyline class="line ${s.cls}" points="${pts.join(' ')}"/>`;
+    s.values.forEach((v, i) => {
+      if (v !== 0) svg += `<circle class="dot ${s.cls}" cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="3.5"/>`;
+    });
+  });
+  const colW = n <= 1 ? W - L - R : (W - L - R) / (n - 1);
+  tips.forEach((tip, i) => {
+    svg += `<rect class="hit" x="${(x(i) - colW / 2).toFixed(1)}" y="${T}" width="${colW.toFixed(1)}" height="${H - T - B}"><title>${escapeHtml(tip)}</title></rect>`;
+  });
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Gráfica de ventas y ganancia por día">${svg}</svg>`;
+}
+
+function barChartSvg(el, labels, series, tips) {
+  const W = Math.max(300, el.clientWidth || 640);
+  const H = 240, L = 48, R = 12, T = 12, B = 28;
+  const n = labels.length;
+  const scale = chartScale(series.flatMap((s) => s.values));
+  const y = (v) => T + (H - T - B) * (1 - (v - scale.min) / (scale.max - scale.min));
+  const slot = (W - L - R) / n;
+  const barW = Math.min(34, (slot * 0.8) / series.length);
+  const zero = y(0);
+  let svg = chartGrid(W, H, L, R, T, B, scale);
+  labels.forEach((lab, i) => {
+    const cx = L + slot * i + slot / 2;
+    svg += `<text class="axis-label" x="${cx}" y="${H - 8}" text-anchor="middle">${lab}</text>`;
+    series.forEach((s, si) => {
+      const v = s.values[i];
+      const bx = cx - (barW * series.length) / 2 + si * barW;
+      const by = Math.min(y(v), zero);
+      const bh = Math.max(1, Math.abs(y(v) - zero));
+      svg += `<rect class="bar ${s.cls}" x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${(barW - 2).toFixed(1)}" height="${bh.toFixed(1)}" rx="2"/>`;
+    });
+    svg += `<rect class="hit" x="${(L + slot * i).toFixed(1)}" y="${T}" width="${slot.toFixed(1)}" height="${H - T - B}"><title>${escapeHtml(tips[i])}</title></rect>`;
+  });
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Gráfica de ventas y ganancia por mes">${svg}</svg>`;
+}
+
+function renderMonthReport() {
+  const r = monthReport;
+  if (!r) return;
+  const [y, m] = r.month.split('-').map(Number);
+  const cur = !r.closed;
+  const daysInMonth = new Date(y, m, 0).getDate();
+  const lastDay = cur ? Math.min(daysInMonth, new Date().getDate()) : daysInMonth;
+  const byDate = new Map(r.days.map((d) => [d.date, d]));
+  const labels = [], revenue = [], profit = [], tips = [];
+  for (let d = 1; d <= lastDay; d++) {
+    const key = `${r.month}-${String(d).padStart(2, '0')}`;
+    const row = byDate.get(key);
+    labels.push(String(d));
+    revenue.push(row ? row.revenue : 0);
+    profit.push(row ? row.profit : 0);
+    const nice = new Date(y, m - 1, d).toLocaleDateString(cfg().locale, { weekday: 'short', day: 'numeric', month: 'short' });
+    tips.push(row ? `${nice}: ventas ${fmt(row.revenue)} · ganancia ${fmt(row.profit)} · ${row.sales} venta(s)` : `${nice}: sin ventas`);
+  }
+
+  const best = r.days.reduce((a, d) => (!a || d.revenue > a.revenue ? d : a), null);
+  document.getElementById('month-stats').innerHTML = `
+    <div class="stat-card"><div class="label">Ventas</div><div class="value">${r.totals.sales}</div></div>
+    <div class="stat-card"><div class="label">Ingresos</div><div class="value">${fmt(r.totals.revenue)}</div></div>
+    <div class="stat-card"><div class="label">Ganancia</div><div class="value">${fmt(r.totals.profit)}</div></div>
+    <div class="stat-card"><div class="label">Mejor día</div><div class="value">${best ? fmt(best.revenue) : '—'}</div>${best ? `<div class="meta">${new Date(best.date + 'T00:00:00').toLocaleDateString(cfg().locale, { day: 'numeric', month: 'long' })}</div>` : ''}</div>`;
+
+  const chart = document.getElementById('chart-daily');
+  if (r.totals.sales === 0) {
+    chart.innerHTML = '<div class="chart-empty">Aún no hay ventas en este mes.</div>';
+  } else {
+    lineChartSvg(chart, labels, [{ values: revenue, cls: 's-revenue' }, { values: profit, cls: 's-profit' }], tips);
+  }
+
+  const top = document.getElementById('month-top');
+  top.innerHTML = r.products.length === 0
+    ? '<p class="hint">Sin ventas todavía.</p>'
+    : r.products.slice(0, 5).map((p, i) =>
+        `<div class="item-row"><span>${i + 1}. ${escapeHtml(p.name)} <span class="meta">${fmtQtyUnit(p.quantity, p.unit)}</span></span><span>${fmt(p.revenue)} <span class="meta">ganancia ${fmt(p.profit)}</span></span></div>`
+      ).join('');
+}
+
+function renderMonthsChart() {
+  const el = document.getElementById('chart-months');
+  const list = monthsList.slice(-12);
+  if (list.every((m) => m.sales === 0)) {
+    el.innerHTML = '<div class="chart-empty">Aún no hay ventas registradas.</div>';
+    return;
+  }
+  const labels = list.map((m) => monthLabel(m.month, { month: 'short', year: '2-digit' }));
+  const tips = list.map((m) => `${monthLabel(m.month)}${m.closed ? '' : ' (en curso)'}: ventas ${fmt(m.revenue)} · ganancia ${fmt(m.profit)} · ${m.sales} venta(s)`);
+  barChartSvg(el, labels, [{ values: list.map((m) => m.revenue), cls: 's-revenue' }, { values: list.map((m) => m.profit), cls: 's-profit' }], tips);
+}
+
+async function loadMonthReport() {
+  monthReport = await api(`/reportes/mes?month=${encodeURIComponent(reportMonth)}`);
+  renderMonthReport();
+}
+
+let resizeTimer;
+window.addEventListener('resize', () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => {
+    if (document.getElementById('view-dashboard').classList.contains('active')) {
+      renderMonthReport();
+      renderMonthsChart();
+    }
+  }, 150);
+});
+
+document.getElementById('report-month').addEventListener('change', async (e) => {
+  reportMonth = e.target.value;
+  await loadMonthReport();
+});
+
 async function loadDashboard() {
   const stats = await api('/stats');
   const grid = document.getElementById('stats-grid');
@@ -186,10 +364,17 @@ async function loadDashboard() {
     <div class="stat-card"><div class="label">Productos</div><div class="value">${stats.itemCount}</div></div>
     <div class="stat-card"><div class="label">Valor del inventario (costo)</div><div class="value">${fmt(stats.inventoryValue)}</div></div>
     <div class="stat-card"><div class="label">Valor del inventario (venta)</div><div class="value">${fmt(stats.retailValue)}</div></div>
-    <div class="stat-card"><div class="label">Ventas totales</div><div class="value">${stats.totalSales}</div></div>
-    <div class="stat-card"><div class="label">Ingresos</div><div class="value">${fmt(stats.totalRevenue)}</div></div>
-    <div class="stat-card"><div class="label">Ganancia</div><div class="value">${fmt(stats.totalProfit)}</div></div>
   `;
+
+  monthsList = await api('/reportes/meses');
+  const currentKey = monthsList.find((m) => !m.closed).month;
+  if (!reportMonth || !monthsList.some((m) => m.month === reportMonth)) reportMonth = currentKey;
+  document.getElementById('report-month').innerHTML = [...monthsList]
+    .reverse()
+    .map((m) => `<option value="${m.month}"${m.month === reportMonth ? ' selected' : ''}>${monthLabel(m.month)}${m.closed ? '' : ' (en curso)'}</option>`)
+    .join('');
+  await loadMonthReport();
+  renderMonthsChart();
 
   const lowList = document.getElementById('low-stock-list');
   const low = [...stats.lowStock, ...stats.outOfStock];
@@ -479,15 +664,19 @@ function selectPickerItem(picker, itemId) {
   picker.dispatchEvent(new CustomEvent('itempick', { bubbles: true, detail: { itemId } }));
 }
 
-document.addEventListener('focusin', (e) => {
-  if (!e.target.classList.contains('item-picker-input')) return;
-  const picker = e.target.closest('.item-picker');
+function openPickerFor(input) {
+  const picker = input.closest('.item-picker');
   closeAllItemPickers();
   const currentLabel = pickerDisplayName(picker.dataset.selectedId, {
     inStockOnly: picker.dataset.pickerMode === 'stock',
   });
-  const query = e.target.value === currentLabel ? '' : e.target.value;
+  const query = input.value === currentLabel ? '' : input.value;
   populatePickerMenu(picker, query);
+}
+
+document.addEventListener('focusin', (e) => {
+  if (!e.target.classList.contains('item-picker-input')) return;
+  openPickerFor(e.target);
 });
 
 document.addEventListener('input', (e) => {
@@ -501,6 +690,14 @@ document.addEventListener('click', (e) => {
     selectPickerItem(option.closest('.item-picker'), option.dataset.id);
     return;
   }
+  const input = e.target.closest('.item-picker-input');
+  if (input) {
+    // Si el campo ya tenía el cursor, el menú no se reabría al hacer clic.
+    if (input.closest('.item-picker').querySelector('.item-picker-menu').classList.contains('hidden')) {
+      openPickerFor(input);
+    }
+    return;
+  }
   if (!e.target.closest('.item-picker')) {
     closeAllItemPickers();
   }
@@ -512,7 +709,8 @@ document.addEventListener('focusout', (e) => {
   setTimeout(() => {
     if (!picker.contains(document.activeElement)) {
       resetPickerInput(picker);
-      closeAllItemPickers();
+      // Si el cursor pasó a otro buscador de productos, ese buscador maneja su propio menú.
+      if (!document.activeElement?.classList.contains('item-picker-input')) closeAllItemPickers();
     }
   }, 150);
 });
@@ -588,9 +786,12 @@ function renderSaleLines() {
 }
 
 function focusLastPicker(containerId) {
-  const rows = document.querySelectorAll(`#${containerId} .line-row`);
-  const input = rows[rows.length - 1]?.querySelector('.item-picker-input');
-  if (input) input.focus();
+  // Se difiere para que el clic en "Agregar" no cierre el menú recién abierto.
+  setTimeout(() => {
+    const rows = document.querySelectorAll(`#${containerId} .line-row`);
+    const input = rows[rows.length - 1]?.querySelector('.item-picker-input');
+    if (input) input.focus();
+  }, 0);
 }
 
 function handleSaleLineInput(e) {

@@ -9,7 +9,8 @@ Basado en [Nest POS](https://github.com/parrotplaylabs/nest-pos) de Parrot Playl
 - **Inventario:** productos con código, categoría, costo, precio de venta, margen y aviso de existencia baja. Cada producto se vende por **pieza**, por **kilo** o por **litro**; los productos a granel se pueden vender en gramos o mililitros (ej. 250 g de huevo de una caja de 20 kg).
 - **Nueva venta:** varios productos por venta, precio editable, método de pago. El cliente y la referencia son opcionales.
 - **Historial de ventas:** búsqueda por cliente, referencia o notas, con la ganancia de cada venta.
-- **Resumen:** productos, unidades, valor del inventario (a costo y a precio de venta), ventas, ingresos, ganancia y alertas de inventario bajo.
+- **Resumen:** valor del inventario (a costo y a precio de venta), alertas de inventario bajo y, por mes: ventas, ingresos, ganancia, mejor día, productos más vendidos, una gráfica de ventas y ganancia por día y un comparativo de los últimos 12 meses.
+- **Corte mensual:** al empezar un mes nuevo, el mes anterior se resume en `data/cortes.json` (ventas por día, totales y productos vendidos) y el detalle de cada venta pasa a `data/archivo/ventas-AAAA-MM.json`, que el sistema ya no carga. Así `sales.json` solo tiene el mes en curso y las gráficas de meses pasados se conservan.
 - **Importar CSV:** carga o reabastece productos en bloque (suma cantidad a los existentes).
 - **Exportar y respaldar:** CSV de inventario y ventas para Excel, y respaldo completo en JSON con opción de restaurar.
 
@@ -33,7 +34,9 @@ Todo vive en `data/` como JSON. Esa carpeta no se sube a Git porque contiene las
 | Archivo | Contenido |
 | --- | --- |
 | `items.json` | Inventario |
-| `sales.json` | Ventas |
+| `sales.json` | Ventas del mes en curso |
+| `cortes.json` | Resumen de cada mes cerrado (alimenta las gráficas) |
+| `archivo/` | Detalle de las ventas de meses cerrados (no se carga; se puede respaldar o borrar) |
 | `restocks.json` | Bitácora de importaciones CSV |
 
 Haz respaldos seguido desde **Resumen → Descargar respaldo**.

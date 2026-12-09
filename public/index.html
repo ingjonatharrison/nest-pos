@@ -22,7 +22,33 @@
     <section id="view-dashboard" class="view active">
       <h2>Resumen</h2>
       <div class="stats-grid" id="stats-grid"></div>
+
       <div class="panel">
+        <div class="report-head">
+          <h3>Ventas del mes</h3>
+          <select id="report-month" aria-label="Mes"></select>
+        </div>
+        <div class="stats-grid stats-grid-compact" id="month-stats"></div>
+        <div id="chart-daily" class="chart"></div>
+        <div class="chart-legend">
+          <span><i class="legend-dot s-revenue"></i>Ventas del día</span>
+          <span><i class="legend-dot s-profit"></i>Ganancia del día</span>
+        </div>
+        <h4>Productos más vendidos del mes</h4>
+        <div id="month-top" class="list"></div>
+      </div>
+
+      <div class="panel" style="margin-top:1rem">
+        <h3>Comparativo por mes</h3>
+        <p class="hint">Al empezar cada mes se hace el corte del anterior: se guarda su resumen y el detalle pasa a la carpeta <code>data/archivo</code>.</p>
+        <div id="chart-months" class="chart"></div>
+        <div class="chart-legend">
+          <span><i class="legend-dot s-revenue"></i>Ventas</span>
+          <span><i class="legend-dot s-profit"></i>Ganancia</span>
+        </div>
+      </div>
+
+      <div class="panel" style="margin-top:1rem">
         <h3>Alertas de inventario bajo</h3>
         <div id="low-stock-list" class="list"></div>
       </div>
@@ -36,7 +62,7 @@
       </div>
       <div class="panel" style="margin-top:1rem">
         <h3>Respaldo de datos</h3>
-        <p class="hint">Descarga todos los datos en JSON (inventario, ventas e importaciones). Úsalo como respaldo o para pasar los datos a otra computadora.</p>
+        <p class="hint">Descarga todos los datos en JSON (inventario, ventas del mes, cortes mensuales e importaciones). Úsalo como respaldo o para pasar los datos a otra computadora.</p>
         <div class="toolbar toolbar-actions-only" style="margin:0">
           <a href="/api/export/backup.json" class="primary" download>Descargar respaldo</a>
           <button type="button" id="btn-restore-backup" class="secondary">Restaurar respaldo</button>
@@ -135,6 +161,7 @@
 
     <section id="view-sales" class="view">
       <h2>Historial de ventas</h2>
+      <p class="hint">Aquí se muestran las ventas del mes en curso. Los meses anteriores están en <strong>Resumen</strong>.</p>
       <div class="toolbar toolbar-sales">
         <input type="search" id="sales-search" placeholder="Buscar cliente o referencia…" class="search" style="margin:0">
         <div class="toolbar-actions">
